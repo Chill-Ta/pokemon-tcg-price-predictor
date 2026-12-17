@@ -1,0 +1,897 @@
+{
+  "version": "1.0.0-pokemon-tcg",
+  "serving_stack": "FastAPI + LightGBM (joblib)",
+  "usd_to_thb": 34.5,
+  "horizon_weeks": 4,
+  "bullish_threshold_pct": 5,
+  "bundle_size_mb": 1.02,
+  "forecast_features": [
+    "log_price_t",
+    "return_1w",
+    "return_2w",
+    "return_4w",
+    "return_8w",
+    "ma_4w_ratio",
+    "ma_12w_ratio",
+    "volatility_4w",
+    "volatility_8w",
+    "dist_from_12w_high",
+    "rsi_4w",
+    "vol_1w_log",
+    "vol_ma_4w_log",
+    "vol_surge_ratio",
+    "card_age_years",
+    "is_vintage",
+    "is_holofoil",
+    "popularity_rank_num",
+    "is_top50_pokemon",
+    "rarity_te",
+    "series_te",
+    "artist_te"
+  ],
+  "fundamental_features": [
+    "card_age_years",
+    "is_vintage",
+    "is_holofoil",
+    "popularity_rank_num",
+    "is_top50_pokemon",
+    "rarity_te",
+    "series_te",
+    "artist_te"
+  ],
+  "encoders": {
+    "global_mean_log_price": 2.7153,
+    "rarity_te": {
+      "ACE SPEC Rare": 2.6088,
+      "Double Rare": 2.4975,
+      "Hyper Rare": 2.4614,
+      "Illustration Rare": 2.2752,
+      "LEGEND": 3.3639,
+      "Promo": 2.5602,
+      "Radiant Rare": 2.592,
+      "Rare": 2.5719,
+      "Rare ACE": 2.6977,
+      "Rare BREAK": 2.6334,
+      "Rare Holo": 2.9376,
+      "Rare Holo EX": 3.3325,
+      "Rare Holo GX": 2.2792,
+      "Rare Holo LV.X": 3.4393,
+      "Rare Holo Star": 3.2468,
+      "Rare Holo V": 2.5672,
+      "Rare Holo VMAX": 2.3754,
+      "Rare Holo VSTAR": 2.5659,
+      "Rare Prime": 2.9261,
+      "Rare Prism Star": 2.5992,
+      "Rare Rainbow": 2.7164,
+      "Rare Secret": 3.0771,
+      "Rare Shining": 2.7324,
+      "Rare Shiny": 2.6133,
+      "Rare Shiny GX": 2.7199,
+      "Rare Ultra": 2.9998,
+      "Shiny Rare": 2.2887,
+      "Shiny Ultra Rare": 2.653,
+      "Special Illustration Rare": 3.0875,
+      "Trainer Gallery Rare Holo": 2.3805,
+      "Ultra Rare": 2.3851,
+      "Uncommon": 2.2055
+    },
+    "series_te": {
+      "Base": 3.097,
+      "Black & White": 2.7969,
+      "Diamond & Pearl": 2.6044,
+      "E-Card": 2.9144,
+      "EX": 2.7651,
+      "HeartGold & SoulSilver": 2.7535,
+      "NP": 2.8596,
+      "Other": 3.4479,
+      "POP": 2.5125,
+      "Platinum": 2.7776,
+      "Scarlet & Violet": 2.44,
+      "Sun & Moon": 2.7398,
+      "Sword & Shield": 2.5447,
+      "XY": 2.562
+    },
+    "artist_te": {
+      "\"Big Mama\" Tagawa": 2.5401,
+      "0313": 2.6128,
+      "2019 Pikachu Project": 2.8069,
+      "5ban Graphics": 2.6523,
+      "AKIRA EGAWA": 2.8829,
+      "AYUMI ODASHIMA": 2.6353,
+      "Akira Komayama": 2.7347,
+      "Amelicart": 2.7019,
+      "Anesaki Dynamic": 2.7417,
+      "Asuka Iwashita": 2.7166,
+      "Atsuko Nishida": 2.6797,
+      "Atsushi Furusawa": 2.6673,
+      "Atsuya Uki": 2.6746,
+      "Avec Yoko": 2.6551,
+      "Aya Kusube": 2.634,
+      "Ayaka Yoshida": 2.7259,
+      "BERUBURI": 2.6872,
+      "Bun Toujo": 2.6253,
+      "Christopher Rush": 2.8508,
+      "Cona Nitanda": 2.7536,
+      "ConceptLab": 2.6793,
+      "DOM": 2.7023,
+      "Daisuke Ito": 2.4751,
+      "Daisuke Iwamoto": 2.6742,
+      "Emi Ando": 2.7028,
+      "Emi Miwa": 2.8485,
+      "Emi Yoshida": 2.679,
+      "En Morikura": 2.6869,
+      "Eske Yoshinob": 2.3719,
+      "Framestore": 2.6712,
+      "Fumie Kittaka": 2.6648,
+      "GAME FREAK inc.": 2.6553,
+      "GIDORA": 2.5829,
+      "GOSSAN": 2.691,
+      "Gemi": 2.7223,
+      "HYOGONOSUKE": 2.8689,
+      "Hajime Kusajima": 2.8198,
+      "Haru Akasaka": 2.6846,
+      "Hasuno": 2.8051,
+      "Hataya": 2.6944,
+      "HiRON": 2.6735,
+      "Hideaki Hakozaki": 2.8425,
+      "Hideki Ishikawa": 2.7956,
+      "Hikaru Koike": 3.4609,
+      "Hiroaki Ito": 2.7328,
+      "Hiroki Asanuma": 2.6338,
+      "Hiroki Fuchino": 2.6719,
+      "Hiromichi Sugiyama": 2.9132,
+      "Hironobu Yoshida": 2.9081,
+      "Hiroyuki Yamamoto": 2.7304,
+      "Hisao Nakamura": 2.5024,
+      "Hitoshi Ariga": 2.6054,
+      "Hizuki Misono": 2.7575,
+      "Jerky": 2.5982,
+      "Jiro Sasumo": 2.6364,
+      "Jungo Suzuki": 2.6078,
+      "Junsei Kuninobu": 2.7484,
+      "K. Hoshiba": 2.8832,
+      "K. Utsunomiya": 2.6897,
+      "KEIICHIRO ITO": 2.6179,
+      "KIYOTAKA OSHIYAMA": 2.7579,
+      "Kagemaru Himeno": 2.7513,
+      "Kai Ishikawa": 2.6619,
+      "Kanako Eo": 2.8783,
+      "Katsunori Sato": 2.6904,
+      "Katsura Tabata": 2.4699,
+      "Kazuaki Aihara": 2.6377,
+      "Kazuma Koda": 2.7301,
+      "Kazuo Yazawa": 2.7221,
+      "Kazuyuki Kano": 2.5816,
+      "Keiji Kinebuchi": 2.5077,
+      "Ken Ikuji": 2.6537,
+      "Ken Sugimori": 2.7141,
+      "Kenkichi Toyama": 2.7124,
+      "Kent Kanetsuna": 2.6295,
+      "Kent Kanetsuna/Direc. Shinji Higuchi": 2.715,
+      "Kimiya Masago": 3.2155,
+      "Kinu Nishimura": 2.7566,
+      "Kouki Saitou": 2.5781,
+      "Krgc": 2.6827,
+      "Kunihiko Yuyama": 2.688,
+      "Kurata So": 2.697,
+      "Kuroimori": 2.7723,
+      "Kyoko Koizumi": 2.8316,
+      "Kyoko Umemoto": 2.6498,
+      "Lee HyunJung": 2.7226,
+      "Ligton": 2.6938,
+      "MAHOU": 2.6994,
+      "MINAMINAMI Take": 2.726,
+      "MPC Film": 2.638,
+      "MUGENUP": 2.6767,
+      "Maiko Fujiwara": 2.6691,
+      "Makoto Imai": 2.6349,
+      "Makura Tami": 2.6708,
+      "Mana Ibe": 2.7597,
+      "Masahiko Ishii": 2.6413,
+      "Masakazu Fukuda": 2.6638,
+      "Masako Tomii": 2.6368,
+      "Masako Yamashita": 2.661,
+      "Megumi Higuchi": 2.7553,
+      "Megumi Mizutani": 2.9291,
+      "Midori Harada": 2.3353,
+      "Miki Tanaka": 2.5349,
+      "Mikiko Takeda": 2.6898,
+      "Mikio Menjo": 2.7612,
+      "Milky Isobe": 2.555,
+      "Mina Nakai": 2.6282,
+      "Misaki Hashimoto": 2.6859,
+      "Mitsuhiro Arita": 3.0822,
+      "Mizue": 2.5618,
+      "Motofumi Fujiwara": 2.6931,
+      "Mousho": 2.7366,
+      "Mt. TBT": 2.6684,
+      "Mékayu": 2.6575,
+      "N-DESIGN Inc.": 2.5089,
+      "NC Empire": 2.7819,
+      "Nabana Kensaku": 2.7438,
+      "Nakaoka": 2.6321,
+      "Naoki Saito": 2.8418,
+      "Naoyo Kimura": 2.6194,
+      "Narumi Sato": 2.7713,
+      "Natsumi Yoshida": 2.6743,
+      "Nelnal": 2.6318,
+      "Nisota Niso": 2.7405,
+      "Noriko Hotta": 2.8295,
+      "Noriko Uono": 2.8233,
+      "Nurikabe": 2.8685,
+      "OKACHEKE": 2.6428,
+      "OKUBO": 2.6726,
+      "OOYAMA": 2.8381,
+      "Oku": 2.6489,
+      "Orca": 2.652,
+      "Oswaldo KATO": 2.6463,
+      "PLANETA": 2.4546,
+      "PLANETA Igarashi": 2.7427,
+      "PLANETA Mochizuki": 2.4416,
+      "PLANETA Otani": 2.5454,
+      "PLANETA Tsuji": 2.4809,
+      "PLANETA Yamashita": 2.6873,
+      "Pani Kobayashi": 2.6756,
+      "Po-Suzuki": 2.6571,
+      "Q-rais": 2.7257,
+      "Ryo Ueda": 3.1683,
+      "Ryota Murayama": 2.6829,
+      "Ryota Saito": 2.7177,
+      "Ryuta Fuse": 2.5755,
+      "SIE NANAHARA": 2.6844,
+      "Saboteri": 2.7305,
+      "Sachiko Adachi": 2.5196,
+      "Saki Hayashiro": 2.6832,
+      "Sakiko Maeda": 2.8171,
+      "Sanosuke Sakuma": 2.5676,
+      "Satoshi Ohta": 2.7307,
+      "Satoshi Shirai": 2.6814,
+      "Saya Tsuruta": 2.5869,
+      "Scav": 2.6684,
+      "Shiburingaru": 2.757,
+      "Shibuzoh.": 2.8351,
+      "Shigenori Negishi": 2.7129,
+      "Shin Nagasawa": 2.464,
+      "Shin-ichi Yoshida": 2.8034,
+      "Shin-ichi Yoshikawa": 2.539,
+      "Shinji Higuchi": 2.9891,
+      "Shinji Higuchi + Noriko Takaya": 2.9518,
+      "Shinji Higuchi + Sachiko Eba": 3.1118,
+      "Shinji Kanda": 2.9456,
+      "Shinya Komatsu": 2.7978,
+      "Shizurow": 3.058,
+      "Souichirou Gunjima": 2.5001,
+      "Studio Bora Inc.": 2.6461,
+      "Sumiyoshi Kizuki": 2.6819,
+      "Susumu Maeya": 2.6492,
+      "Suwama Chiaki": 2.4744,
+      "T. Honda": 2.6921,
+      "TOKIYA": 2.5924,
+      "Taiga Kayama": 2.6554,
+      "Taira Akitsu": 2.5908,
+      "Takabon": 2.7569,
+      "Takao Unno": 2.5594,
+      "Takashi Yamaguchi": 2.793,
+      "Takeshi Nakamura": 2.6478,
+      "Takumi Akabane": 2.6118,
+      "Takumi Wada": 2.7156,
+      "Teeziro": 2.9752,
+      "Tetsu Kayama": 2.6744,
+      "The Pokémon Company Art Team": 3.0312,
+      "Tika Matsuno": 2.6523,
+      "Tomoaki Imakuni": 2.7606,
+      "Tomokazu Komiya": 2.513,
+      "Tomoko Wakai": 2.6759,
+      "Tomomi Kaneko": 2.7148,
+      "Tonji Matsuno": 2.7088,
+      "Toshinao Aoki": 3.0211,
+      "Toyste Beach": 2.4945,
+      "USGMEN": 2.8083,
+      "Unknown": 2.6507,
+      "Uta": 2.7705,
+      "Wataru Kawahara": 2.883,
+      "Wataru Kawahara/Direc. Shinji Higuchi": 2.6652,
+      "Whisker": 2.7002,
+      "Yano Keiji": 2.7401,
+      "Yasuki Watanabe": 2.7805,
+      "Yoriyuki Ikegami": 2.7638,
+      "Yoshinobu Saito": 2.5574,
+      "You Iribi": 2.8116,
+      "Yuichi Sawayama": 2.6935,
+      "Yuka Morii": 2.5766,
+      "Yukihiro Tada": 2.671,
+      "Yukiko Baba": 2.5147,
+      "Yuri Umemura": 2.7418,
+      "Yusuke Ishikawa": 2.5823,
+      "Yusuke Kozaki": 2.6884,
+      "Yusuke Ohmura": 2.8161,
+      "Yusuke Shimada": 2.8237,
+      "Yuu Nishida": 2.7277,
+      "Zu-Ka": 2.6427,
+      "akagi": 2.8178,
+      "aky CG Works": 2.5783,
+      "akyCG Works": 2.6951,
+      "aoki": 2.608,
+      "aspara": 2.6777,
+      "chibi": 2.7932,
+      "hanabushi": 2.7459,
+      "hatachu": 2.7192,
+      "hncl": 2.6677,
+      "kanahei": 2.6636,
+      "kantaro": 2.597,
+      "kawayoo": 2.6632,
+      "kirisAki": 2.7971,
+      "kodama": 2.7373,
+      "match": 2.4166,
+      "miki kudo": 2.864,
+      "nagano": 2.6725,
+      "nagimiso": 2.967,
+      "nisimono": 2.7172,
+      "osare": 2.6956,
+      "otumami": 2.6652,
+      "rika": 2.6559,
+      "sadaji": 2.6454,
+      "saino misaki": 2.6292,
+      "so-taro": 2.7577,
+      "sowsow": 2.8472,
+      "sui": 2.7198,
+      "take": 2.6491,
+      "takuyoa": 2.3703,
+      "tetsuya koizumi": 2.8286,
+      "yuu": 2.6601,
+      "zig": 2.6823
+    },
+    "rarities": [
+      "Double Rare",
+      "Hyper Rare",
+      "Illustration Rare",
+      "LEGEND",
+      "Promo",
+      "Rare",
+      "Rare ACE",
+      "Rare Holo",
+      "Rare Holo EX",
+      "Rare Holo GX",
+      "Rare Holo LV.X",
+      "Rare Holo V",
+      "Rare Holo VMAX",
+      "Rare Holo VSTAR",
+      "Rare Prime",
+      "Rare Rainbow",
+      "Rare Secret",
+      "Rare Shining",
+      "Rare Shiny GX",
+      "Rare Ultra",
+      "Shiny Rare",
+      "Special Illustration Rare",
+      "Trainer Gallery Rare Holo",
+      "Ultra Rare",
+      "Uncommon"
+    ],
+    "series_list": [
+      "Base",
+      "Black & White",
+      "Diamond & Pearl",
+      "E-Card",
+      "EX",
+      "HeartGold & SoulSilver",
+      "NP",
+      "Other",
+      "POP",
+      "Platinum",
+      "Scarlet & Violet",
+      "Sun & Moon",
+      "Sword & Shield",
+      "XY"
+    ],
+    "artists": [
+      "5ban Graphics",
+      "Atsuko Nishida",
+      "Aya Kusube",
+      "Daisuke Ito",
+      "Eske Yoshinob",
+      "Hajime Kusajima",
+      "Hideki Ishikawa",
+      "Hikaru Koike",
+      "Hiromichi Sugiyama",
+      "Hisao Nakamura",
+      "Hitoshi Ariga",
+      "Kagemaru Himeno",
+      "Ken Sugimori",
+      "Kent Kanetsuna",
+      "Kouki Saitou",
+      "Kyoko Umemoto",
+      "Masakazu Fukuda",
+      "Megumi Mizutani",
+      "Midori Harada",
+      "Miki Tanaka",
+      "Mitsuhiro Arita",
+      "Nakaoka",
+      "Naoki Saito",
+      "Naoyo Kimura",
+      "PLANETA Mochizuki",
+      "PLANETA Tsuji",
+      "Ryo Ueda",
+      "Sanosuke Sakuma",
+      "Shin Nagasawa",
+      "Shin-ichi Yoshikawa",
+      "Shizurow",
+      "Sumiyoshi Kizuki",
+      "Tomokazu Komiya",
+      "Toyste Beach",
+      "Unknown",
+      "Yuka Morii",
+      "Yukiko Baba",
+      "aky CG Works",
+      "kawayoo",
+      "kirisAki"
+    ]
+  },
+  "benchmarks": [
+    {
+      "model": "LightGBM — 4-Week Return Forecast (Quant)",
+      "mode": "Forecast",
+      "rmse_log_return": 0.1023,
+      "rmse_usd": 5.45,
+      "mae_usd": 1.4,
+      "mape_pct": 5.33,
+      "notes": "ทำนาย 4-week log-return จาก Momentum + Liquidity + Card Fundamentals"
+    },
+    {
+      "model": "Baseline: Naive Random Walk (ราคาเท่าเดิม)",
+      "mode": "Baseline",
+      "rmse_log_return": 0.1051,
+      "rmse_usd": 5.46,
+      "mae_usd": 1.38,
+      "mape_pct": 5.35,
+      "notes": "สมมติราคาอีก 4 สัปดาห์เท่ากับราคาปัจจุบัน (Benchmark มาตรฐานงาน Quant)"
+    },
+    {
+      "model": "Ridge Regression (Linear Momentum)",
+      "mode": "Forecast",
+      "rmse_log_return": 0.1054,
+      "rmse_usd": 5.79,
+      "mae_usd": 1.58,
+      "mape_pct": 5.59,
+      "notes": "โมเดลเชิงเส้นบน Momentum, Volatility และ Volume Surge"
+    }
+  ],
+  "quantile_coverage_pct": 76.4,
+  "bullish_classifier_metrics": {
+    "roc_auc": 0.7229,
+    "pr_auc": 0.4494,
+    "val_bullish_rate_pct": 22.4
+  },
+  "coldstart_log_rmse": 0.6374,
+  "feature_importance_forecast": [
+    {
+      "feature": "card_age_years",
+      "importance_pct": 19.56
+    },
+    {
+      "feature": "log_price_t",
+      "importance_pct": 13.87
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 10.58
+    },
+    {
+      "feature": "vol_ma_4w_log",
+      "importance_pct": 7.38
+    },
+    {
+      "feature": "volatility_8w",
+      "importance_pct": 5.79
+    },
+    {
+      "feature": "vol_1w_log",
+      "importance_pct": 5.19
+    },
+    {
+      "feature": "return_8w",
+      "importance_pct": 4.28
+    },
+    {
+      "feature": "popularity_rank_num",
+      "importance_pct": 4.18
+    },
+    {
+      "feature": "dist_from_12w_high",
+      "importance_pct": 4.01
+    },
+    {
+      "feature": "ma_12w_ratio",
+      "importance_pct": 3.57
+    },
+    {
+      "feature": "rsi_4w",
+      "importance_pct": 3.18
+    },
+    {
+      "feature": "volatility_4w",
+      "importance_pct": 2.95
+    }
+  ],
+  "feature_importance_bullish": [
+    {
+      "feature": "vol_ma_4w_log",
+      "importance_pct": 33.53
+    },
+    {
+      "feature": "log_price_t",
+      "importance_pct": 12.6
+    },
+    {
+      "feature": "card_age_years",
+      "importance_pct": 8.2
+    },
+    {
+      "feature": "vol_1w_log",
+      "importance_pct": 6.84
+    },
+    {
+      "feature": "return_8w",
+      "importance_pct": 6.05
+    },
+    {
+      "feature": "volatility_8w",
+      "importance_pct": 4.36
+    },
+    {
+      "feature": "return_4w",
+      "importance_pct": 4.27
+    },
+    {
+      "feature": "ma_12w_ratio",
+      "importance_pct": 3.87
+    },
+    {
+      "feature": "dist_from_12w_high",
+      "importance_pct": 3.32
+    },
+    {
+      "feature": "volatility_4w",
+      "importance_pct": 2.84
+    },
+    {
+      "feature": "artist_te",
+      "importance_pct": 2.54
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 2.14
+    }
+  ],
+  "feature_importance_fair_value": [
+    {
+      "feature": "card_age_years",
+      "importance_pct": 26.37
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 26.07
+    },
+    {
+      "feature": "popularity_rank_num",
+      "importance_pct": 20.84
+    },
+    {
+      "feature": "artist_te",
+      "importance_pct": 18.22
+    },
+    {
+      "feature": "series_te",
+      "importance_pct": 7.39
+    },
+    {
+      "feature": "is_holofoil",
+      "importance_pct": 1.11
+    },
+    {
+      "feature": "is_vintage",
+      "importance_pct": 0.0
+    },
+    {
+      "feature": "is_top50_pokemon",
+      "importance_pct": 0.0
+    }
+  ],
+  "eda": {
+    "total_weekly_rows": 182109,
+    "unique_cards": 3590,
+    "median_price_usd": 12.99,
+    "mean_price_usd": 30.97,
+    "max_price_usd": 763.33,
+    "market_trend": [
+      {
+        "date": "2024-01-08",
+        "avg_price_usd": 26.91,
+        "avg_price_thb": 928.0,
+        "total_volume": 25540
+      },
+      {
+        "date": "2024-01-15",
+        "avg_price_usd": 26.94,
+        "avg_price_thb": 930.0,
+        "total_volume": 24058
+      },
+      {
+        "date": "2024-01-22",
+        "avg_price_usd": 26.91,
+        "avg_price_thb": 928.0,
+        "total_volume": 23227
+      },
+      {
+        "date": "2024-01-29",
+        "avg_price_usd": 26.92,
+        "avg_price_thb": 929.0,
+        "total_volume": 26055
+      },
+      {
+        "date": "2024-02-05",
+        "avg_price_usd": 26.86,
+        "avg_price_thb": 927.0,
+        "total_volume": 24924
+      },
+      {
+        "date": "2024-02-12",
+        "avg_price_usd": 26.88,
+        "avg_price_thb": 927.0,
+        "total_volume": 24179
+      },
+      {
+        "date": "2024-02-19",
+        "avg_price_usd": 26.99,
+        "avg_price_thb": 931.0,
+        "total_volume": 23646
+      },
+      {
+        "date": "2024-02-26",
+        "avg_price_usd": 27.03,
+        "avg_price_thb": 933.0,
+        "total_volume": 24338
+      },
+      {
+        "date": "2024-03-04",
+        "avg_price_usd": 27.06,
+        "avg_price_thb": 934.0,
+        "total_volume": 22904
+      },
+      {
+        "date": "2024-03-11",
+        "avg_price_usd": 27.04,
+        "avg_price_thb": 933.0,
+        "total_volume": 23504
+      },
+      {
+        "date": "2024-03-18",
+        "avg_price_usd": 27.02,
+        "avg_price_thb": 932.0,
+        "total_volume": 27687
+      },
+      {
+        "date": "2024-03-25",
+        "avg_price_usd": 27.2,
+        "avg_price_thb": 938.0,
+        "total_volume": 31007
+      },
+      {
+        "date": "2024-04-01",
+        "avg_price_usd": 27.35,
+        "avg_price_thb": 943.0,
+        "total_volume": 28047
+      },
+      {
+        "date": "2024-04-08",
+        "avg_price_usd": 27.52,
+        "avg_price_thb": 949.0,
+        "total_volume": 29497
+      },
+      {
+        "date": "2024-04-15",
+        "avg_price_usd": 27.63,
+        "avg_price_thb": 953.0,
+        "total_volume": 26150
+      },
+      {
+        "date": "2024-04-22",
+        "avg_price_usd": 27.75,
+        "avg_price_thb": 957.0,
+        "total_volume": 24896
+      },
+      {
+        "date": "2024-04-29",
+        "avg_price_usd": 27.9,
+        "avg_price_thb": 962.0,
+        "total_volume": 27270
+      },
+      {
+        "date": "2024-05-06",
+        "avg_price_usd": 28.07,
+        "avg_price_thb": 968.0,
+        "total_volume": 25578
+      },
+      {
+        "date": "2024-05-13",
+        "avg_price_usd": 28.34,
+        "avg_price_thb": 978.0,
+        "total_volume": 40237
+      },
+      {
+        "date": "2024-05-20",
+        "avg_price_usd": 28.37,
+        "avg_price_thb": 979.0,
+        "total_volume": 28759
+      },
+      {
+        "date": "2024-05-27",
+        "avg_price_usd": 28.66,
+        "avg_price_thb": 989.0,
+        "total_volume": 31026
+      },
+      {
+        "date": "2024-06-03",
+        "avg_price_usd": 28.84,
+        "avg_price_thb": 995.0,
+        "total_volume": 29900
+      },
+      {
+        "date": "2024-06-10",
+        "avg_price_usd": 28.98,
+        "avg_price_thb": 1000.0,
+        "total_volume": 26166
+      },
+      {
+        "date": "2024-06-17",
+        "avg_price_usd": 28.95,
+        "avg_price_thb": 999.0,
+        "total_volume": 24785
+      },
+      {
+        "date": "2024-06-24",
+        "avg_price_usd": 28.84,
+        "avg_price_thb": 995.0,
+        "total_volume": 23371
+      },
+      {
+        "date": "2024-07-01",
+        "avg_price_usd": 28.85,
+        "avg_price_thb": 995.0,
+        "total_volume": 22827
+      },
+      {
+        "date": "2024-07-08",
+        "avg_price_usd": 28.87,
+        "avg_price_thb": 996.0,
+        "total_volume": 21866
+      },
+      {
+        "date": "2024-07-15",
+        "avg_price_usd": 28.86,
+        "avg_price_thb": 996.0,
+        "total_volume": 21501
+      },
+      {
+        "date": "2024-07-22",
+        "avg_price_usd": 28.82,
+        "avg_price_thb": 994.0,
+        "total_volume": 21878
+      },
+      {
+        "date": "2024-07-29",
+        "avg_price_usd": 28.8,
+        "avg_price_thb": 994.0,
+        "total_volume": 22253
+      },
+      {
+        "date": "2024-08-05",
+        "avg_price_usd": 28.91,
+        "avg_price_thb": 997.0,
+        "total_volume": 26167
+      },
+      {
+        "date": "2024-08-12",
+        "avg_price_usd": 28.92,
+        "avg_price_thb": 998.0,
+        "total_volume": 26146
+      },
+      {
+        "date": "2024-08-19",
+        "avg_price_usd": 28.94,
+        "avg_price_thb": 999.0,
+        "total_volume": 26382
+      },
+      {
+        "date": "2024-08-26",
+        "avg_price_usd": 29.13,
+        "avg_price_thb": 1005.0,
+        "total_volume": 26361
+      },
+      {
+        "date": "2024-09-02",
+        "avg_price_usd": 29.24,
+        "avg_price_thb": 1009.0,
+        "total_volume": 27152
+      },
+      {
+        "date": "2024-09-09",
+        "avg_price_usd": 29.19,
+        "avg_price_thb": 1007.0,
+        "total_volume": 27523
+      },
+      {
+        "date": "2024-09-16",
+        "avg_price_usd": 29.25,
+        "avg_price_thb": 1009.0,
+        "total_volume": 30485
+      },
+      {
+        "date": "2024-09-23",
+        "avg_price_usd": 29.26,
+        "avg_price_thb": 1010.0,
+        "total_volume": 30070
+      },
+      {
+        "date": "2024-09-30",
+        "avg_price_usd": 29.29,
+        "avg_price_thb": 1011.0,
+        "total_volume": 25434
+      },
+      {
+        "date": "2024-10-07",
+        "avg_price_usd": 29.36,
+        "avg_price_thb": 1013.0,
+        "total_volume": 26503
+      },
+      {
+        "date": "2024-10-14",
+        "avg_price_usd": 29.48,
+        "avg_price_thb": 1017.0,
+        "total_volume": 30048
+      },
+      {
+        "date": "2024-10-21",
+        "avg_price_usd": 29.65,
+        "avg_price_thb": 1023.0,
+        "total_volume": 28223
+      },
+      {
+        "date": "2024-10-28",
+        "avg_price_usd": 29.69,
+        "avg_price_thb": 1024.0,
+        "total_volume": 27186
+      },
+      {
+        "date": "2024-11-04",
+        "avg_price_usd": 29.97,
+        "avg_price_thb": 1034.0,
+        "total_volume": 26037
+      },
+      {
+        "date": "2024-11-11",
+        "avg_price_usd": 30.06,
+        "avg_price_thb": 1037.0,
+        "total_volume": 27920
+      },
+      {
+        "date": "2024-11-18",
+        "avg_price_usd": 30.19,
+        "avg_price_thb": 1042.0,
+        "total_volume": 28296
+      },
+      {
+        "date": "2024-11-25",
+        "avg_price_usd": 30.51,
+        "avg_price_thb": 1053.0,
+        "total_volume": 54868
+      },
+      {
+        "date": "2024-12-02",
+        "avg_price_usd": 30.96,
+        "avg_price_thb": 1068.0,
+        "total_volume": 33022
+      }
+    ]
+  }
+}

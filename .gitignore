@@ -1,0 +1,10 @@
+ml/.venv/
+ml/__pycache__/
+ml/data/
+*.pyc
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+.DS_Store
+*.log
