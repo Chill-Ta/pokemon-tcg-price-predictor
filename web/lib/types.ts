@@ -261,6 +261,7 @@ export interface ThaiCardItem {
   name_en: string;
   card_number: string;
   rarity: string;
+  artist?: string;
   image_url: string;
   price_thb: number;
   raw_cardstreet_thb: number;
@@ -299,6 +300,7 @@ export interface GradingRoiOption {
 
 export interface ThaiCardDetailResponse {
   card: ThaiCardItem;
+  history?: { date: string; price_thb: number }[];
   gradingOptions: GradingRoiOption[];
   bestGrading: GradingRoiOption | null;
 }
@@ -310,6 +312,8 @@ export interface JpCardItem {
   card_number: string;
   rarity: string;
   release_date: string;
+  artist?: string;
+  image_url: string;
   price_thb: number;
   price_usd: number;
   low_usd: number | null;

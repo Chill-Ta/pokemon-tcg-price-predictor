@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import {
   BarChart3,
-  FileSpreadsheet,
+  Briefcase,
+  Globe,
   Loader2,
   Moon,
   Search,
@@ -17,6 +18,7 @@ import JapanMarketTab from "@/components/JapanMarketTab";
 import ModelInsightsTab from "@/components/ModelInsightsTab";
 import ThaiMarketTab from "@/components/ThaiMarketTab";
 import { API_BASE_URL, fetchMetadata } from "@/lib/apiClient";
+import { tr, type UiLang } from "@/lib/i18n";
 import type { PokemonMetadata } from "@/lib/types";
 
 type TabId = "thai" | "japan" | "english" | "portfolio" | "insights";
@@ -27,11 +29,31 @@ export default function HomePage() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [isDark, setIsDark] = useState<boolean>(false);
+  const [lang, setLang] = useState<UiLang>("en");
 
   useEffect(() => {
     const dark = document.documentElement.classList.contains("dark");
     setIsDark(dark);
+    try {
+      const savedLang = localStorage.getItem("pokemon-tcg-lang");
+      if (savedLang === "th" || savedLang === "en") {
+        setLang(savedLang);
+        document.documentElement.lang = savedLang;
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, []);
+
+  const handleSelectLang = (next: UiLang) => {
+    setLang(next);
+    document.documentElement.lang = next;
+    try {
+      localStorage.setItem("pokemon-tcg-lang", next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const toggleTheme = () => {
     setIsDark((prev) => {
@@ -74,45 +96,85 @@ export default function HomePage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-sm">
                   <Sparkles className="h-4 w-4" />
                 </span>
                 <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                  Pokémon TCG Price Tracker &amp; Forecaster (TH • JP • EN)
+                  {tr(
+                    lang,
+                    "Pokémon TCG Price Tracker & Forecaster (TH • JP • EN)",
+                    "ระบบเช็คและทำนายราคาการ์ดโปเกมอน (ไทย • ญี่ปุ่น • อังกฤษ)"
+                  )}
                 </h1>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Browse Thai, Japanese, and English card prices in THB &amp; USD • Check PSA vs. CGC grading profitability •
-                Value your Excel / CSV card portfolio
+                {tr(
+                  lang,
+                  "Browse Thai, Japanese, and English card prices in THB & USD • Check PSA vs. CGC grading profitability • Build & forecast your custom card portfolio",
+                  "เช็คราคาและแนวโน้มการ์ดไทย ญี่ปุ่น อังกฤษ (บาท & USD) • คำนวณความคุ้มค่าส่งเกรด PSA vs. CGC • จัดพอร์ตการ์ดเพื่อประเมินมูลค่าล่วงหน้า"
+                )}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+              {/* Language Switcher (EN / ไทย) */}
+              <div
+                className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold"
+                role="group"
+                aria-label="Language switcher"
+              >
+                <span className="pl-2 pr-1 text-slate-500">
+                  <Globe className="h-3.5 w-3.5" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectLang("en")}
+                  className={`w-10 rounded-full py-1 text-center transition ${
+                    lang === "en"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectLang("th")}
+                  className={`w-10 rounded-full py-1 text-center transition ${
+                    lang === "th"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  ไทย
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                className="inline-flex w-[108px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
               >
                 {isDark ? (
                   <>
                     <Sun className="h-3.5 w-3.5 text-amber-400" />
-                    Light Mode
+                    {tr(lang, "Light Mode", "โหมดสว่าง")}
                   </>
                 ) : (
                   <>
                     <Moon className="h-3.5 w-3.5 text-indigo-600" />
-                    Dark Mode
+                    {tr(lang, "Dark Mode", "โหมดมืด")}
                   </>
                 )}
               </button>
 
               {status === "loading" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
+                <span className="inline-flex min-w-[152px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Connecting...
+                  {tr(lang, "Connecting...", "กำลังเชื่อมต่อ...")}
                 </span>
               )}
               {status === "ready" && (
@@ -120,15 +182,15 @@ export default function HomePage() {
                   href={`${API_BASE_URL}/docs`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100"
+                  className="inline-flex min-w-[152px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100"
                 >
                   <Server className="h-3.5 w-3.5" />
-                  API Ready • Docs
+                  {tr(lang, "API Ready • Docs", "API พร้อมใช้งาน • Docs")}
                 </a>
               )}
               {status === "error" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">
-                  Backend Offline
+                <span className="inline-flex min-w-[152px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">
+                  {tr(lang, "Backend Offline", "เชื่อมต่อ API ไม่ได้")}
                 </span>
               )}
             </div>
@@ -137,11 +199,31 @@ export default function HomePage() {
           <nav className="mt-5 flex gap-1.5 overflow-x-auto">
             {(
               [
-                { id: "thai", label: "🇹🇭 Thai Cards", icon: Sparkles },
-                { id: "japan", label: "🇯🇵 Japanese Cards", icon: Search },
-                { id: "english", label: "🇺🇸 English Cards", icon: Search },
-                { id: "portfolio", label: "Portfolio (Excel / CSV)", icon: FileSpreadsheet },
-                { id: "insights", label: "Overview & Data Sources", icon: BarChart3 },
+                {
+                  id: "thai",
+                  label: tr(lang, "🇹🇭 Thai Cards", "🇹🇭 การ์ดภาษาไทย"),
+                  icon: Search,
+                },
+                {
+                  id: "japan",
+                  label: tr(lang, "🇯🇵 Japanese Cards", "🇯🇵 การ์ดภาษาญี่ปุ่น"),
+                  icon: Search,
+                },
+                {
+                  id: "english",
+                  label: tr(lang, "🇺🇸 English Cards", "🇺🇸 การ์ดภาษาอังกฤษ"),
+                  icon: Search,
+                },
+                {
+                  id: "portfolio",
+                  label: tr(lang, "My Portfolio", "ประเมินพอร์ตการ์ด"),
+                  icon: Briefcase,
+                },
+                {
+                  id: "insights",
+                  label: tr(lang, "Overview & Data Sources", "ภาพรวมและแหล่งข้อมูล"),
+                  icon: BarChart3,
+                },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
               <button
@@ -166,11 +248,15 @@ export default function HomePage() {
         {status === "error" && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
             <p className="font-semibold">
-              Unable to connect to FastAPI Backend ({API_BASE_URL})
+              {tr(
+                lang,
+                `Unable to connect to FastAPI Backend (${API_BASE_URL})`,
+                `ไม่สามารถเชื่อมต่อ FastAPI Backend (${API_BASE_URL}) ได้`
+              )}
             </p>
             <p className="mt-1 text-xs">{errMsg}</p>
             <p className="mt-2 font-mono text-xs text-red-800">
-              Run locally: cd api &amp;&amp; uvicorn main:app --reload --port 8000
+              {tr(lang, "Run locally:", "รันในเครื่อง:")} cd api &amp;&amp; uvicorn main:app --reload --port 8000
             </p>
           </div>
         )}
@@ -179,28 +265,47 @@ export default function HomePage() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 shadow-sm">
             <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
             <p className="mt-3 text-sm font-medium text-slate-700">
-              Loading Pokémon card catalogs and market data...
+              {tr(
+                lang,
+                "Loading Pokémon card catalogs and market data...",
+                "กำลังโหลดแคตตาล็อกการ์ดโปเกมอนและข้อมูลตลาด..."
+              )}
             </p>
           </div>
         )}
 
         {meta && (
           <>
-            {activeTab === "thai" && <ThaiMarketTab />}
-            {activeTab === "japan" && <JapanMarketTab isDark={isDark} />}
-            {activeTab === "english" && <CardForecasterTab meta={meta} isDark={isDark} />}
-            {activeTab === "portfolio" && <BatchCsvTab isDark={isDark} />}
-            {activeTab === "insights" && <ModelInsightsTab meta={meta} isDark={isDark} />}
+            {activeTab === "thai" && (
+              <ThaiMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+            )}
+            {activeTab === "japan" && (
+              <JapanMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+            )}
+            {activeTab === "english" && (
+              <CardForecasterTab meta={meta} isDark={isDark} lang={lang} />
+            )}
+            {activeTab === "portfolio" && (
+              <BatchCsvTab isDark={isDark} lang={lang} usdToThb={meta.usd_to_thb} />
+            )}
+            {activeTab === "insights" && (
+              <ModelInsightsTab meta={meta} isDark={isDark} lang={lang} />
+            )}
           </>
         )}
       </main>
 
       <footer className="mt-12 border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
         <div>
-          Pokémon TCG Price Tracker &amp; Forecaster (Thai • Japanese • English | THB &amp; USD)
+          {tr(
+            lang,
+            "Pokémon TCG Price Tracker & Forecaster (Thai • Japanese • English | THB & USD)",
+            "ระบบเช็คและทำนายราคาการ์ดโปเกมอน (ไทย • ญี่ปุ่น • อังกฤษ | บาท & USD)"
+          )}
         </div>
         <div className="mt-1">
-          Data sources: CardStreet (TH), TCGCSV (JP &amp; EN), Frankfurter ECB FX, TickerMint &amp;{" "}
+          {tr(lang, "Data sources:", "แหล่งข้อมูล:")} CardStreet (TH), TCGCSV (JP &amp; EN),
+          Frankfurter ECB FX, TickerMint &amp;{" "}
           <a
             href="https://github.com/nayelsdk/Quantitative_Portfolio_Pokemon_Card"
             target="_blank"
@@ -209,7 +314,12 @@ export default function HomePage() {
           >
             TCGplayer Open Dataset
           </a>{" "}
-          • For educational purposes only — not financial advice.
+          •{" "}
+          {tr(
+            lang,
+            "For educational purposes only — not financial advice.",
+            "สร้างขึ้นเพื่อการศึกษาเท่านั้น — ไม่ใช่คำแนะนำการลงทุน"
+          )}
         </div>
       </footer>
     </div>

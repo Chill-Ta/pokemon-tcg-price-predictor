@@ -41,9 +41,24 @@ export async function fetchMetadata(): Promise<PokemonMetadata> {
 
 export async function searchCatalogCards(
   q: string,
-  limit = 20
-): Promise<{ cards: CatalogCardSummary[]; total: number; usd_to_thb: number }> {
-  const params = new URLSearchParams({ q, limit: String(limit) });
+  limit = 20,
+  setName = "",
+  rarity = ""
+): Promise<{
+  cards: CatalogCardSummary[];
+  total: number;
+  total_catalog?: number;
+  sets?: string[];
+  set_codes?: Record<string, string>;
+  rarities?: string[];
+  usd_to_thb: number;
+}> {
+  const params = new URLSearchParams({
+    q,
+    limit: String(limit),
+    set_name: setName,
+    rarity,
+  });
   const res = await fetch(`${API_BASE_URL}/api/cards?${params.toString()}`, {
     cache: "no-store",
   });

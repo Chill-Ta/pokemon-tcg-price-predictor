@@ -521,21 +521,43 @@ async def upload_pricecharting_csv(file: UploadFile = File(...)) -> Dict[str, An
 @app.get("/api/cards")
 def search_cards(
     q: str = Query(default="", description="Search card name, set, series, or rarity"),
+    set_name: str = Query(default="", description="Filter by English set/collection name"),
+    rarity: str = Query(default="", description="Filter by card rarity"),
     limit: int = Query(default=24, ge=1, le=60),
 ) -> Dict[str, Any]:
     query = q.strip().lower()
-    if not query:
-        matched = CATALOG[:limit]
-    else:
-        matched = [
-            c
-            for c in CATALOG
-            if query in c["name"].lower()
-            or query in c["collection"].lower()
-            or query in c["series"].lower()
-            or query in c["rarity"].lower()
-            or query in c["card_id"].lower()
-        ][:limit]
+    set_f = set_name.strip().lower()
+    rar_f = rarity.strip().lower()
+
+    matched = []
+    for c in CATALOG:
+        if set_f and c["collection"].lower() != set_f:
+            continue
+        if rar_f and c["rarity"].lower() != rar_f:
+            continue
+        if query:
+            if not (
+                query in c["name"].lower()
+                or query in c["collection"].lower()
+                or query in c["series"].lower()
+                or query in c["rarity"].lower()
+                or query in c["card_id"].lower()
+            ):
+                continue
+        matched.append({k: v for k, v in c.items() if k != "history"})
+        if len(matched) >= limit:
+            break
+
+    sets_avail = sorted({str(c["collection"]) for c in CATALOG if c.get("collection")})
+    set_codes_map: Dict[str, str] = {}
+    for c in CATALOG:
+        col = str(c.get("collection") or "")
+        if col and col not in set_codes_map:
+            cid = str(c.get("card_id") or "")
+            prefix = cid.split("-")[0] if "-" in cid else cid
+            if prefix:
+                set_codes_map[col] = prefix.upper()
+    rarities_avail = sorted({str(c["rarity"]) for c in CATALOG if c.get("rarity")})
 
     items = []
     for c in matched:
@@ -565,6 +587,10 @@ def search_cards(
     return {
         "cards": items,
         "total": len(items),
+        "total_catalog": len(CATALOG),
+        "sets": sets_avail,
+        "set_codes": set_codes_map,
+        "rarities": rarities_avail,
         "usd_to_thb": USD_TO_THB,
         "tcgcsv_synced_at": TCGCSV_DATA.get("syncedAt"),
     }
@@ -1362,7 +1388,7 @@ def search_thai_cards(
             hay = f"{c.get('name_th','')} {c.get('name_en','')} {c.get('set_code','')} {c.get('set_name_th','')} {c.get('card_number','')} {c.get('rarity','')}".lower()
             if query not in hay:
                 continue
-        matched.append(c)
+        matched.append({k: v for k, v in c.items() if k != "history"})
         if len(matched) >= limit:
             break
 
@@ -1398,7 +1424,8 @@ def get_thai_card_detail(
         gem10_prob=gem10_prob_pct / 100.0,
     )
     return {
-        "card": card,
+        "card": {k: v for k, v in card.items() if k != "history"},
+        "history": card.get("history") or [],
         "gradingOptions": grading_options,
         "bestGrading": grading_options[0] if grading_options else None,
     }
@@ -1440,7 +1467,10 @@ def search_jp_cards(
             if query not in hay:
                 continue
         # Return summary without full 68-week history array for fast list view
-        matched.append({k: v for k, v in c.items() if k != "history"})
+        item = {k: v for k, v in c.items() if k != "history"}
+        if not item.get("image_url"):
+            item["image_url"] = f"https://tcgplayer-cdn.tcgplayer.com/product/{item['product_id']}_in_400x400.jpg"
+        matched.append(item)
         if len(matched) >= limit:
             break
 
@@ -1493,7 +1523,10 @@ def get_jp_card_detail(product_id: int) -> Dict[str, Any]:
                 }
             )
 
+    card_out = {k: v for k, v in card.items() if k != "history"}
+    if not card_out.get("image_url"):
+        card_out["image_url"] = f"https://tcgplayer-cdn.tcgplayer.com/product/{card_out['product_id']}_in_400x400.jpg"
     return {
-        "card": {k: v for k, v in card.items() if k != "history"},
+        "card": card_out,
         "chartSeries": chart_series,
     }

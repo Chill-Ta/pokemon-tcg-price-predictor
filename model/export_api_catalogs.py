@@ -278,6 +278,7 @@ def export_jp_catalog(max_cards: int = 1200) -> int:
                 "card_number": str(r["card_number"]),
                 "rarity": str(r["rarity_std"]),
                 "release_date": str(r["jp_release_date"]),
+                "image_url": f"https://tcgplayer-cdn.tcgplayer.com/product/{pid}_in_400x400.jpg",
                 "price_thb": round(p0, 2),
                 "price_usd": round(float(r["price_usd"]), 2),
                 "low_usd": r["low_usd"],
