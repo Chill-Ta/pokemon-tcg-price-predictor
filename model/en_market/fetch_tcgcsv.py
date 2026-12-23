@@ -23,10 +23,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent
-REPO_DIR = BASE_DIR.parent
+MODEL_DIR = BASE_DIR.parent
+REPO_DIR = MODEL_DIR.parent
 CATALOG_PATH = REPO_DIR / "api" / "artifacts" / "cards_catalog.json"
 OUT_PATH = REPO_DIR / "api" / "artifacts" / "tcgcsv_latest.json"
-SNAPSHOT_DIR = BASE_DIR / "data" / "tcgcsv_snapshots"
+SNAPSHOT_DIR = MODEL_DIR / "data" / "tcgcsv_snapshots"
 
 TCGCSV_BASE = "https://tcgcsv.com/tcgplayer/3"
 USER_AGENT = "pokemon-tcg-price-predictor/1.2 (+https://github.com/local)"

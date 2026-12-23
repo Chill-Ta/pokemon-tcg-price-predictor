@@ -1,0 +1,219 @@
+{
+  "walk_forward_scorecards": {
+    "EN": {
+      "market": "EN",
+      "folds": [
+        {
+          "fold": "fold_1",
+          "window": "2025-10-13..2025-12-01",
+          "pinball_skill_vs_rw_pct": 5.64,
+          "winkler_skill_vs_rw_pct": 10.28,
+          "coverage_pct": 83.9,
+          "model_pinball": 0.02964,
+          "rw_pinball": 0.03141
+        },
+        {
+          "fold": "fold_2",
+          "window": "2025-12-08..2026-01-26",
+          "pinball_skill_vs_rw_pct": -0.07,
+          "winkler_skill_vs_rw_pct": 2.45,
+          "coverage_pct": 71.9,
+          "model_pinball": 0.02735,
+          "rw_pinball": 0.02733
+        },
+        {
+          "fold": "fold_3",
+          "window": "2026-02-02..2026-03-23",
+          "pinball_skill_vs_rw_pct": 10.32,
+          "winkler_skill_vs_rw_pct": 13.78,
+          "coverage_pct": 70.2,
+          "model_pinball": 0.03573,
+          "rw_pinball": 0.03984
+        }
+      ],
+      "avg_pinball_skill_pct": 5.3,
+      "avg_winkler_skill_pct": 8.84,
+      "coverage_drift_f1_to_f3": -13.7,
+      "wins_all_folds": false
+    },
+    "JP": {
+      "market": "JP",
+      "folds": [
+        {
+          "fold": "fold_1",
+          "window": "2025-10-13..2025-12-01",
+          "pinball_skill_vs_rw_pct": 15.97,
+          "winkler_skill_vs_rw_pct": 14.51,
+          "coverage_pct": 82.6,
+          "model_pinball": 0.01584,
+          "rw_pinball": 0.01885
+        },
+        {
+          "fold": "fold_2",
+          "window": "2025-12-08..2026-01-26",
+          "pinball_skill_vs_rw_pct": 9.79,
+          "winkler_skill_vs_rw_pct": 13.39,
+          "coverage_pct": 78.5,
+          "model_pinball": 0.01622,
+          "rw_pinball": 0.01798
+        },
+        {
+          "fold": "fold_3",
+          "window": "2026-02-02..2026-03-23",
+          "pinball_skill_vs_rw_pct": 0.45,
+          "winkler_skill_vs_rw_pct": 0.42,
+          "coverage_pct": 58.6,
+          "model_pinball": 0.02443,
+          "rw_pinball": 0.02454
+        }
+      ],
+      "avg_pinball_skill_pct": 8.74,
+      "avg_winkler_skill_pct": 9.44,
+      "coverage_drift_f1_to_f3": -24.0,
+      "wins_all_folds": true
+    },
+    "TH": {
+      "market": "TH",
+      "folds": [
+        {
+          "fold": "fold_1",
+          "window": "2025-10-13..2025-12-01",
+          "pinball_skill_vs_rw_pct": 9.66,
+          "winkler_skill_vs_rw_pct": 11.22,
+          "coverage_pct": 82.4,
+          "model_pinball": 0.01496,
+          "rw_pinball": 0.01656
+        },
+        {
+          "fold": "fold_2",
+          "window": "2025-12-08..2026-01-26",
+          "pinball_skill_vs_rw_pct": 11.41,
+          "winkler_skill_vs_rw_pct": 13.14,
+          "coverage_pct": 80.2,
+          "model_pinball": 0.01529,
+          "rw_pinball": 0.01726
+        },
+        {
+          "fold": "fold_3",
+          "window": "2026-02-02..2026-03-23",
+          "pinball_skill_vs_rw_pct": 10.0,
+          "winkler_skill_vs_rw_pct": 8.73,
+          "coverage_pct": 72.4,
+          "model_pinball": 0.01971,
+          "rw_pinball": 0.0219
+        }
+      ],
+      "avg_pinball_skill_pct": 10.36,
+      "avg_winkler_skill_pct": 11.03,
+      "coverage_drift_f1_to_f3": -10.0,
+      "wins_all_folds": true
+    }
+  },
+  "fx_level_memorization_audit": {
+    "EN": {
+      "top1_feature": "macro_idx_ret_14d",
+      "top1_importance_pct": 18.9,
+      "raw_fx_level_total_pct": 0,
+      "warning_level_memorization": false
+    },
+    "JP": {
+      "top1_feature": "macro_idx_ret_14d",
+      "top1_importance_pct": 12.9,
+      "raw_fx_level_total_pct": 0,
+      "warning_level_memorization": false
+    },
+    "TH_Stage1": {
+      "top1_feature": "macro_idx_ret_14d",
+      "top1_importance_pct": 9.58,
+      "raw_fx_level_total_pct": 0,
+      "warning_level_memorization": false
+    },
+    "TH_Stage2": {
+      "top1_feature": "log_jp_to_th_ratio",
+      "top1_importance_pct": 22.63,
+      "raw_fx_level_total_pct": 0,
+      "warning_level_memorization": false
+    }
+  },
+  "thai_fair_value_diagnostics": {
+    "by_price_tier": [
+      {
+        "tier": "Low (฿30-100)",
+        "n": 480,
+        "jp_anchor_pct": 65.0,
+        "mdape_pct": 31.9,
+        "median_bias_pct": 15.5,
+        "coverage_pct": 87.1,
+        "below_p10_pct": 11.9,
+        "above_p90_pct": 1.0
+      },
+      {
+        "tier": "Mid (฿100-500)",
+        "n": 299,
+        "jp_anchor_pct": 37.1,
+        "mdape_pct": 49.1,
+        "median_bias_pct": -22.1,
+        "coverage_pct": 91.0,
+        "below_p10_pct": 2.3,
+        "above_p90_pct": 6.7
+      },
+      {
+        "tier": "High (฿500-3,000)",
+        "n": 140,
+        "jp_anchor_pct": 14.3,
+        "mdape_pct": 53.0,
+        "median_bias_pct": -29.4,
+        "coverage_pct": 75.7,
+        "below_p10_pct": 0.0,
+        "above_p90_pct": 24.3
+      },
+      {
+        "tier": "Chase (>=฿3,000)",
+        "n": 24,
+        "jp_anchor_pct": 8.3,
+        "mdape_pct": 68.4,
+        "median_bias_pct": -68.4,
+        "coverage_pct": 45.8,
+        "below_p10_pct": 0.0,
+        "above_p90_pct": 54.2
+      }
+    ],
+    "by_jp_anchor": [
+      {
+        "group": "No JP Anchor (Sun&Moon/TH-only)",
+        "n": 498,
+        "mdape_pct": 52.8,
+        "median_bias_pct": -11.5,
+        "coverage_pct": 85.1
+      },
+      {
+        "group": "With JP Anchor",
+        "n": 445,
+        "mdape_pct": 34.2,
+        "median_bias_pct": 10.4,
+        "coverage_pct": 86.1
+      }
+    ]
+  },
+  "artifact_sizes_mb": {
+    "en_market": {
+      "cards_catalog.json": 4.38,
+      "lgbm_en_quantile.joblib": 1.75,
+      "metadata.json": 0.02,
+      "metadata_en.json": 0.0,
+      "model_bundle.joblib": 1.02,
+      "sample_portfolio_coldstart.csv": 0.0,
+      "sample_portfolio_mixed.csv": 0.0
+    },
+    "jp_market": {
+      "lgbm_jp_quantile.joblib": 1.79,
+      "metadata_jp.json": 0.0
+    },
+    "thai_market": {
+      "grading_roi_top_cards.csv": 0.0,
+      "lgbm_thai_quantile.joblib": 2.77,
+      "metadata_thai.json": 0.01,
+      "torch_thai_quantile.pt": 0.18
+    }
+  }
+}

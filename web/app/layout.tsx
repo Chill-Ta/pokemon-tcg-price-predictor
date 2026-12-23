@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "คาดการณ์ราคาการ์ดโปเกมอน (USD & บาท) — สูงสุด 5 ปี",
+  title: "Pokémon TCG Price Tracker & Forecaster (Thai • Japanese • English)",
   description:
-    "ระบบเช็กราคาล่าสุดและคาดการณ์ราคาการ์ดโปเกมอนล่วงหน้าได้สูงสุด 5 ปี (USD & บาท) พร้อมรองรับเกรด PSA 9/10 และประเมินพอร์ตการ์ดจากไฟล์ CSV",
+    "Check live Pokémon TCG prices, 1-month to 5-year price ranges in THB & USD, PSA vs. CGC grading profitability, and Excel/CSV portfolio valuations.",
 };
 
 const THEME_INIT_SCRIPT = `
@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

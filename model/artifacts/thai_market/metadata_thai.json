@@ -1,0 +1,258 @@
+{
+  "version": "2.1.0-thai-pokemon-tcg",
+  "data_mode": "real_jp_en_68w_plus_causal_thai_transfer",
+  "horizon_weeks": 4,
+  "elapsed_sec": 254.78,
+  "panel_counts": {
+    "en_real": 78316,
+    "jp_real": 89321,
+    "th": 21490
+  },
+  "real_thai_fair_value_unseen_sets": {
+    "n_train_cards": 2094,
+    "n_cal_cards": 655,
+    "n_unseen_set_val_cards": 943,
+    "unseen_sets_count": 15,
+    "p50_mdape_all_pct": 40.46,
+    "p50_mdape_with_jp_anchor_pct": 29.83,
+    "p50_pinball_log": 0.295,
+    "p10_p90_coverage_pct": 81.0,
+    "cqr_offset_log": 0.2021,
+    "features": [
+      "has_jp_anchor",
+      "log_jp_price_thb",
+      "jp_rel_spread_clean",
+      "release_lag_clean",
+      "rarity_prior_ratio",
+      "card_age_years",
+      "card_num_ratio",
+      "is_secret_rare_number",
+      "is_iconic_pokemon",
+      "is_trainer_waifu",
+      "rarity_cat",
+      "series_cat"
+    ]
+  },
+  "walk_forward_folds": [
+    {
+      "fold": "fold_1",
+      "val_start": "2025-10-13",
+      "val_end": "2025-12-01",
+      "n_th_val": 2992,
+      "s2_pinball": 0.01496,
+      "s1_pinball": 0.0151,
+      "rw_pinball": 0.01656,
+      "s2_winkler": 0.2191,
+      "rw_winkler": 0.2468,
+      "s2_cov_all": 82.4,
+      "s2_cov_sparse": 80.6,
+      "s2_mdape": 3.54
+    },
+    {
+      "fold": "fold_2",
+      "val_start": "2025-12-08",
+      "val_end": "2026-01-26",
+      "n_th_val": 3067,
+      "s2_pinball": 0.01529,
+      "s1_pinball": 0.0153,
+      "rw_pinball": 0.01726,
+      "s2_winkler": 0.2241,
+      "rw_winkler": 0.258,
+      "s2_cov_all": 80.2,
+      "s2_cov_sparse": 83.0,
+      "s2_mdape": 3.69
+    },
+    {
+      "fold": "fold_3",
+      "val_start": "2026-02-02",
+      "val_end": "2026-03-23",
+      "n_th_val": 3115,
+      "s2_pinball": 0.01971,
+      "s1_pinball": 0.01983,
+      "rw_pinball": 0.0219,
+      "s2_winkler": 0.298,
+      "rw_winkler": 0.3265,
+      "s2_cov_all": 72.4,
+      "s2_cov_sparse": 71.8,
+      "s2_mdape": 4.2
+    }
+  ],
+  "latest_fold_benchmarks": [
+    {
+      "model": "Stage 2: OOF LightGBM Residual (TH) + CQR",
+      "mean_pinball": 0.01971,
+      "pinball_p10": 0.01232,
+      "pinball_p50": 0.02932,
+      "pinball_p90": 0.01748,
+      "winkler_score": 0.298,
+      "coverage_all_pct": 72.4,
+      "coverage_liquid_pct": 72.5,
+      "coverage_sparse_pct": 71.8,
+      "avg_band_width_pct": 15.2,
+      "p50_rmse_log": 0.084,
+      "p50_mdape_pct": 4.2,
+      "p50_mae_thb": 32.18
+    },
+    {
+      "model": "Stage 1: LightGBM Global (EN+JP+TH)",
+      "mean_pinball": 0.01983,
+      "pinball_p10": 0.01222,
+      "pinball_p50": 0.02939,
+      "pinball_p90": 0.01789,
+      "winkler_score": 0.3011,
+      "coverage_all_pct": 71.1,
+      "coverage_liquid_pct": 71.5,
+      "coverage_sparse_pct": 70.0,
+      "avg_band_width_pct": 14.7,
+      "p50_rmse_log": 0.0842,
+      "p50_mdape_pct": 4.21,
+      "p50_mae_thb": 32.24
+    },
+    {
+      "model": "PyTorch Hierarchical FiLM Multi-Quantile + CQR",
+      "mean_pinball": 0.02048,
+      "pinball_p10": 0.01221,
+      "pinball_p50": 0.03024,
+      "pinball_p90": 0.01898,
+      "winkler_score": 0.3119,
+      "coverage_all_pct": 67.8,
+      "coverage_liquid_pct": 68.6,
+      "coverage_sparse_pct": 65.5,
+      "avg_band_width_pct": 13.7,
+      "p50_rmse_log": 0.0864,
+      "p50_mdape_pct": 4.41,
+      "p50_mae_thb": 33.38
+    },
+    {
+      "model": "Baseline: Naive Random Walk",
+      "mean_pinball": 0.0219,
+      "pinball_p10": 0.0139,
+      "pinball_p50": 0.03306,
+      "pinball_p90": 0.01874,
+      "winkler_score": 0.3265,
+      "coverage_all_pct": 78.5,
+      "coverage_liquid_pct": 79.0,
+      "coverage_sparse_pct": 77.1,
+      "avg_band_width_pct": 18.2,
+      "p50_rmse_log": 0.0952,
+      "p50_mdape_pct": 4.82,
+      "p50_mae_thb": 35.23
+    }
+  ],
+  "cqr_lgbm": {
+    "target_coverage": 0.8,
+    "sparse_days_threshold": 14.0,
+    "max_scale_add": 0.4,
+    "scale_add_liquid": 0.0152,
+    "scale_add_sparse": 0.0367,
+    "cal_vol_ref": 0.0203
+  },
+  "cqr_torch": {
+    "target_coverage": 0.8,
+    "sparse_days_threshold": 14.0,
+    "max_scale_add": 0.4,
+    "scale_add_liquid": 0.0447,
+    "scale_add_sparse": 0.0,
+    "cal_vol_ref": 0.0203
+  },
+  "feature_importance_stage1_p50": [
+    {
+      "feature": "macro_idx_ret_14d",
+      "importance_pct": 9.58
+    },
+    {
+      "feature": "macro_idx_dd_from_peak",
+      "importance_pct": 8.99
+    },
+    {
+      "feature": "days_since_release_log",
+      "importance_pct": 8.88
+    },
+    {
+      "feature": "jp_mom_30d",
+      "importance_pct": 8.77
+    },
+    {
+      "feature": "fx_thb_usd_zscore_90d",
+      "importance_pct": 6.55
+    },
+    {
+      "feature": "macro_idx_ret_30d",
+      "importance_pct": 5.49
+    },
+    {
+      "feature": "rsi_4w",
+      "importance_pct": 4.87
+    },
+    {
+      "feature": "dist_from_90d_high",
+      "importance_pct": 4.02
+    },
+    {
+      "feature": "log_price_thb_t",
+      "importance_pct": 3.62
+    },
+    {
+      "feature": "jp_mom_14d",
+      "importance_pct": 3.53
+    },
+    {
+      "feature": "log_jp_to_th_ratio",
+      "importance_pct": 3.18
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 2.79
+    }
+  ],
+  "feature_importance_stage2_thai_p50": [
+    {
+      "feature": "log_jp_to_th_ratio",
+      "importance_pct": 22.63
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 11.26
+    },
+    {
+      "feature": "days_since_release_log",
+      "importance_pct": 8.61
+    },
+    {
+      "feature": "card_age_years",
+      "importance_pct": 6.63
+    },
+    {
+      "feature": "jp_mom_30d",
+      "importance_pct": 6.35
+    },
+    {
+      "feature": "jp_mom_7d",
+      "importance_pct": 5.93
+    },
+    {
+      "feature": "local_vs_ebay_basis",
+      "importance_pct": 4.8
+    },
+    {
+      "feature": "lang_rarity_te",
+      "importance_pct": 4.18
+    },
+    {
+      "feature": "release_lag_days_jp_to_th",
+      "importance_pct": 3.62
+    },
+    {
+      "feature": "log_price_thb_t",
+      "importance_pct": 3.54
+    },
+    {
+      "feature": "fx_thb_jpy_ret_30d",
+      "importance_pct": 2.69
+    },
+    {
+      "feature": "fx_thb_usd_zscore_90d",
+      "importance_pct": 2.24
+    }
+  ]
+}

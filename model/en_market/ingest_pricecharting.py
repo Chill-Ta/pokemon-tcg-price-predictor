@@ -37,8 +37,9 @@ import numpy as np
 import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parent
-REPO_DIR = BASE_DIR.parent
-DEFAULT_PC_DIR = BASE_DIR / "data" / "pricecharting"
+MODEL_DIR = BASE_DIR.parent
+REPO_DIR = MODEL_DIR.parent
+DEFAULT_PC_DIR = MODEL_DIR / "data" / "pricecharting"
 CATALOG_PATH = REPO_DIR / "api" / "artifacts" / "cards_catalog.json"
 OUT_PATH = REPO_DIR / "api" / "artifacts" / "pricecharting_psa.json"
 

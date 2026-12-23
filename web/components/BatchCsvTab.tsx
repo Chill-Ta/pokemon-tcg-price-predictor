@@ -29,19 +29,40 @@ import { fmtThb, fmtUsd, predictPortfolioCsv } from "@/lib/apiClient";
 import type { PortfolioBatchReport, PortfolioRowPrediction } from "@/lib/types";
 
 const CSV_HORIZON_PRESETS = [
-  { label: "1 เดือน", weeks: 4 },
-  { label: "3 เดือน", weeks: 13 },
-  { label: "6 เดือน", weeks: 26 },
-  { label: "1 ปี", weeks: 52 },
-  { label: "2 ปี", weeks: 104 },
-  { label: "3 ปี", weeks: 156 },
-  { label: "5 ปี", weeks: 260 },
+  { label: "1 Month", weeks: 4 },
+  { label: "3 Months", weeks: 13 },
+  { label: "6 Months", weeks: 26 },
+  { label: "1 Year", weeks: 52 },
+  { label: "2 Years", weeks: 104 },
+  { label: "3 Years", weeks: 156 },
+  { label: "5 Years", weeks: 260 },
 ] as const;
+
+function formatHorizonEn(weeks: number): string {
+  if (weeks < 4) return `${weeks} wk${weeks === 1 ? "" : "s"}`;
+  if (weeks === 4) return "1 Month";
+  if (weeks === 13) return "3 Months";
+  if (weeks === 26) return "6 Months";
+  if (weeks === 39) return "9 Months";
+  if (weeks % 52 === 0) {
+    const yrs = weeks / 52;
+    return `${yrs} Year${yrs === 1 ? "" : "s"}`;
+  }
+  if (weeks > 52) {
+    const yrs = Math.floor(weeks / 52);
+    const mos = Math.round((weeks % 52) / 4.333);
+    if (mos <= 0) return `${yrs} Year${yrs === 1 ? "" : "s"}`;
+    if (mos >= 12) return `${yrs + 1} Years`;
+    return `${yrs}Y ${mos}M`;
+  }
+  if (weeks % 4 === 0) return `${weeks / 4} Months`;
+  return `${weeks} Weeks`;
+}
 
 export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFileRef = useRef<File | null>(null);
-  const [horizonWeeks, setHorizonWeeks] = useState<number>(52); // Default 1 ปี (สูงสุด 5 ปี)
+  const [horizonWeeks, setHorizonWeeks] = useState<number>(52);
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
@@ -54,9 +75,11 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
   >("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const horizonText = formatHorizonEn(horizonWeeks);
+
   async function handleFile(file: File, targetWeeks = horizonWeeks) {
     if (!/\.(csv|xlsx|xls)$/i.test(file.name)) {
-      setError("กรุณาอัปโหลดไฟล์ .csv หรือ Excel (.xlsx / .xls) เท่านั้น");
+      setError("Please upload a .csv or Excel (.xlsx / .xls) file only.");
       return;
     }
     lastFileRef.current = file;
@@ -68,7 +91,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
       setResults(predictions);
       setReport(rep);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการทำนายพอร์ตการ์ด");
+      setError(err instanceof Error ? err.message : "Failed to evaluate portfolio file.");
       setResults([]);
       setReport(null);
     } finally {
@@ -88,21 +111,20 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
     setIsRunning(true);
     try {
       const res = await fetch(path);
-      if (!res.ok) throw new Error(`โหลดไฟล์ตัวอย่างไม่สำเร็จ (${res.status})`);
+      if (!res.ok) throw new Error(`Failed to load sample file (${res.status})`);
       const blob = await res.blob();
       await handleFile(new File([blob], label, { type: "text/csv" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ไม่สามารถโหลดไฟล์ตัวอย่างได้");
+      setError(err instanceof Error ? err.message : "Unable to load sample file.");
       setIsRunning(false);
     }
   }
 
   function handleDownloadCsv() {
     if (results.length === 0) return;
-    const hLabel = report?.horizonLabel ?? `${horizonWeeks}w`;
     const rows = results.map((r) => ({
       ...r.rawRow,
-      forecast_horizon: hLabel,
+      forecast_horizon: horizonText,
       prediction_mode: r.mode,
       current_price_usd: r.current_price_usd,
       current_price_thb: r.current_price_thb,
@@ -160,12 +182,12 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
     return "bg-slate-100 text-slate-700 ring-1 ring-slate-200";
   };
 
-  const signalLabelTh = (sig: PortfolioRowPrediction["signal"] | "ALL") => {
-    if (sig === "ALL") return "ทั้งหมด";
-    if (sig === "Bullish") return "มีแนวโน้มขึ้น";
-    if (sig === "Bearish") return "มีแนวโน้มลง";
-    if (sig === "Fair Value") return "ราคาประเมิน";
-    return "ทรงตัว";
+  const signalLabelEn = (sig: PortfolioRowPrediction["signal"] | "ALL") => {
+    if (sig === "ALL") return "All";
+    if (sig === "Bullish") return "Upward";
+    if (sig === "Bearish") return "Downward";
+    if (sig === "Fair Value") return "Fair Value";
+    return "Steady";
   };
 
   return (
@@ -175,12 +197,15 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              อัปโหลดไฟล์ Excel หรือ CSV คอลเลกชันการ์ด เพื่อประเมินมูลค่าล่วงหน้า (สูงสุด 5 ปี)
+              Upload Your Card Portfolio (Excel or CSV) for Future Value Estimates
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              แสดงผลทั้ง <strong>USD ($)</strong> และ <strong>บาท (฿)</strong> — การ์ดที่มีราคาตลาดจะ{" "}
-              <span className="font-medium text-emerald-700">คาดการณ์ราคาอนาคต</span> ส่วนการ์ดที่ยังไม่มีราคาจะ{" "}
-              <span className="font-medium text-indigo-700">ประเมินราคาจากคุณสมบัติการ์ด</span>
+              Shown in both <strong>USD ($)</strong> and <strong>THB (฿)</strong> — cards with
+              market prices get a{" "}
+              <span className="font-medium text-emerald-700">future price forecast</span>, while
+              unpriced cards get a{" "}
+              <span className="font-medium text-indigo-700">fair value estimate</span> from their
+              attributes.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -196,7 +221,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-amber-400 disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              ลองพอร์ต 25 การ์ดดัง (Charizard / Pikachu)
+              Try 25 Popular Cards (Charizard / Pikachu)
             </button>
             <button
               type="button"
@@ -210,7 +235,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
-              ลองตัวอย่างการ์ดที่ไม่มีราคาตลาด
+              Try Unpriced Cards Sample
             </button>
             <a
               href="/samples/sample_portfolio_mixed.csv"
@@ -218,7 +243,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <Download className="h-3.5 w-3.5" />
-              ไฟล์ต้นแบบ CSV
+              CSV Template
             </a>
           </div>
         </div>
@@ -227,7 +252,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             <CalendarClock className="h-4 w-4 text-amber-600" />
-            ระยะเวลาทำนายพอร์ต:
+            Forecast Horizon:
           </span>
           <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
             {CSV_HORIZON_PRESETS.map((preset) => (
@@ -282,19 +307,19 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
             <div className="flex flex-col items-center gap-3">
               <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
               <div className="text-sm font-medium text-slate-700">
-                กำลังคำนวณมูลค่าพอร์ต {fileName}...
+                Evaluating portfolio {fileName}...
               </div>
             </div>
           ) : (
             <>
               <UploadCloud className="h-9 w-9 text-slate-400" />
               <p className="mt-2 text-sm font-medium text-slate-700">
-                ลากไฟล์ Excel (.xlsx / .xls) หรือ CSV พอร์ตการ์ดมาวางที่นี่ หรือ{" "}
-                <span className="text-amber-600 underline">คลิกเพื่อเลือกไฟล์</span>
+                Drag and drop your Excel (.xlsx / .xls) or CSV portfolio file here, or{" "}
+                <span className="text-amber-600 underline">click to browse</span>
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                รองรับทุกชื่อคอลัมน์ ทั้งภาษาไทยและอังกฤษ (เช่น ชื่อการ์ด, ราคาบาท/USD, จำนวน, ชุด, ความหายาก) —
-                คอลัมน์เพิ่มเติมอื่นๆ จะถูกเก็บไว้ครบในรายงานที่ดาวน์โหลด
+                Automatically recognizes English or Thai column names (e.g., Card Name, Price
+                USD/THB, Quantity, Set, Rarity) and keeps all extra columns in your exported report.
               </p>
             </>
           )}
@@ -317,26 +342,26 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    ประเมินพอร์ต {report.totalRows.toLocaleString()} รายการจาก{" "}
-                    <span className="font-mono text-amber-600">{fileName}</span> ใน{" "}
+                    Evaluated {report.totalRows.toLocaleString()} cards from{" "}
+                    <span className="font-mono text-amber-600">{fileName}</span> in{" "}
                     <span className="font-semibold">{report.inferenceTimeMs} ms</span>
                   </h3>
                   <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200">
-                      คาดการณ์ล่วงหน้า ({report.horizonLabel}): {report.forecastRows} การ์ด
+                      Price Forecast ({horizonText}): {report.forecastRows} cards
                     </span>
                     <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-700 ring-1 ring-indigo-200">
-                      ประเมินตามคุณสมบัติการ์ด: {report.fairValueRows} การ์ด
+                      Attribute Fair Value: {report.fairValueRows} cards
                     </span>
                     {typeof report.catalogMatchedRows === "number" && report.catalogMatchedRows > 0 && (
                       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200">
-                        เติมข้อมูลจากแคตตาล็อกอัตโนมัติ: {report.catalogMatchedRows} การ์ด
+                        Auto-matched from catalog: {report.catalogMatchedRows} cards
                       </span>
                     )}
                   </div>
                   {report.detectedColumns && Object.keys(report.detectedColumns).length > 0 && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                      <span className="font-semibold text-slate-600">คอลัมน์ที่จับคู่อัตโนมัติ:</span>
+                      <span className="font-semibold text-slate-600">Detected columns:</span>
                       {Object.entries(report.detectedColumns).map(([k, colName]) => (
                         <span
                           key={k}
@@ -347,7 +372,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                       ))}
                       {report.extraColumns && report.extraColumns.length > 0 && (
                         <span className="text-[10px] text-slate-400">
-                          (+เก็บคอลัมน์เสริมอีก {report.extraColumns.length} คอลัมน์ไว้ครบ)
+                          (+{report.extraColumns.length} extra columns preserved)
                         </span>
                       )}
                     </div>
@@ -360,7 +385,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                 className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
               >
                 <Download className="h-4 w-4" />
-                ดาวน์โหลดรายงานพอร์ต CSV
+                Download Portfolio CSV
               </button>
             </div>
           </div>
@@ -368,7 +393,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
           {/* Dual-Currency Portfolio KPIs */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="text-xs font-medium text-slate-500">มูลค่าพอร์ตปัจจุบัน</div>
+              <div className="text-xs font-medium text-slate-500">Current Portfolio Value</div>
               <div className="mt-1 text-2xl font-bold text-slate-900">
                 {fmtUsd(report.portfolioCurrentUsd)}
               </div>
@@ -379,7 +404,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-sm">
               <div className="text-xs font-medium text-amber-800">
-                คาดการณ์มูลค่าพอร์ตในอีก {report.horizonLabel}
+                Expected Value in {horizonText}
               </div>
               <div className="mt-1 text-2xl font-bold text-slate-900">
                 {fmtUsd(report.portfolioForecastUsd)}
@@ -391,7 +416,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="text-xs font-medium text-slate-500">
-                กำไร / ขาดทุนที่คาดการณ์ ({report.horizonLabel})
+                Expected Gain / Loss ({horizonText})
               </div>
               <div
                 className={`mt-1 flex items-center gap-1.5 text-2xl font-bold ${
@@ -418,7 +443,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
           {chartData.length > 0 && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 className="text-sm font-semibold text-slate-900">
-                แนวโน้มการเปลี่ยนแปลงราคารายใบในอีก {report.horizonLabel} (%)
+                Expected Price Change per Card in {horizonText} (%)
               </h3>
               <div className="mt-4 h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -427,7 +452,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={55} />
                     <YAxis unit="%" tick={{ fontSize: 11 }} />
                     <ReferenceLine y={0} stroke="#64748b" />
-                    <Tooltip formatter={(v: number) => [`${v >= 0 ? "+" : ""}${v}%`, `เปลี่ยนแปลงที่คาด (${report.horizonLabel})`]} />
+                    <Tooltip formatter={(v: number) => [`${v >= 0 ? "+" : ""}${v}%`, `Expected Change (${horizonText})`]} />
                     <Bar dataKey="retPct" radius={[4, 4, 0, 0]}>
                       {chartData.map((d, i) => (
                         <Cell key={i} fill={d.retPct >= 0 ? "#10b981" : "#f43f5e"} />
@@ -443,14 +468,14 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-sm font-semibold text-slate-900">
-                รายละเอียดพอร์ตการ์ด ({filtered.length} รายการ)
+                Portfolio Breakdown ({filtered.length} cards)
               </h3>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ค้นหาชื่อการ์ด, Rarity, Series..."
+                  placeholder="Search card name, rarity, or series..."
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-amber-500 focus:outline-none"
                 />
                 {(["ALL", "Bullish", "Neutral", "Bearish", "Fair Value"] as const).map((s) => (
@@ -464,7 +489,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {signalLabelTh(s)}
+                    {signalLabelEn(s)}
                   </button>
                 ))}
               </div>
@@ -474,16 +499,16 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2.5 pr-3 font-medium">การ์ด</th>
-                    <th className="py-2.5 pr-3 font-medium">ความหายาก / ซีรีส์</th>
-                    <th className="py-2.5 pr-3 text-center font-medium">จำนวน</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">ราคาปัจจุบัน ($ / ฿)</th>
+                    <th className="py-2.5 pr-3 font-medium">Card</th>
+                    <th className="py-2.5 pr-3 font-medium">Rarity / Series</th>
+                    <th className="py-2.5 pr-3 text-center font-medium">Qty</th>
+                    <th className="py-2.5 pr-3 text-right font-medium">Current ($ / ฿)</th>
                     <th className="py-2.5 pr-3 text-right font-medium">
-                      คาดการณ์ {report.horizonLabel} ($ / ฿)
+                      {horizonText} Est. ($ / ฿)
                     </th>
-                    <th className="py-2.5 pr-3 text-right font-medium">ช่วงราคาที่เป็นไปได้ ($)</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">เปลี่ยนแปลง</th>
-                    <th className="py-2.5 text-right font-medium">แนวโน้ม</th>
+                    <th className="py-2.5 pr-3 text-right font-medium">Expected Range ($)</th>
+                    <th className="py-2.5 pr-3 text-right font-medium">Change</th>
+                    <th className="py-2.5 text-right font-medium">Outlook</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -549,7 +574,7 @@ export default function BatchCsvTab({ isDark = false }: { isDark?: boolean }) {
                             row.signal
                           )}`}
                         >
-                          {signalLabelTh(row.signal)}
+                          {signalLabelEn(row.signal)}
                         </span>
                       </td>
                     </tr>

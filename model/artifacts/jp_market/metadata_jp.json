@@ -1,0 +1,181 @@
+{
+  "version": "1.0.0-jp-pokemon-tcg",
+  "data_source": "100% Real TCGCSV Cat 85 Weekly History (2025-2026) + Frankfurter FX + TickerMint Macro",
+  "elapsed_sec": 31.76,
+  "total_rows": 98756,
+  "unique_cards": 1988,
+  "unique_sets": 53,
+  "date_range": "2025-02-24 -> 2026-03-23",
+  "walk_forward_folds": [
+    {
+      "fold": "fold_1",
+      "val_start": "2025-10-13",
+      "val_end": "2025-12-01",
+      "n_val": 14439,
+      "lgb_pinball": 0.01584,
+      "rw_pinball": 0.01885,
+      "lgb_winkler": 0.2486,
+      "rw_winkler": 0.2908,
+      "lgb_coverage_pct": 82.6,
+      "lgb_p50_mdape_pct": 2.69,
+      "rw_p50_mdape_pct": 3.49
+    },
+    {
+      "fold": "fold_2",
+      "val_start": "2025-12-08",
+      "val_end": "2026-01-26",
+      "n_val": 14880,
+      "lgb_pinball": 0.01622,
+      "rw_pinball": 0.01798,
+      "lgb_winkler": 0.2562,
+      "rw_winkler": 0.2958,
+      "lgb_coverage_pct": 78.5,
+      "lgb_p50_mdape_pct": 2.6,
+      "rw_p50_mdape_pct": 2.65
+    },
+    {
+      "fold": "fold_3",
+      "val_start": "2026-02-02",
+      "val_end": "2026-03-23",
+      "n_val": 15212,
+      "lgb_pinball": 0.02443,
+      "rw_pinball": 0.02454,
+      "lgb_winkler": 0.4029,
+      "rw_winkler": 0.4046,
+      "lgb_coverage_pct": 58.6,
+      "lgb_p50_mdape_pct": 3.98,
+      "rw_p50_mdape_pct": 3.99
+    }
+  ],
+  "latest_fold_benchmarks": [
+    {
+      "model": "Hybrid JP (0.65 LGBM + 0.35 Ridge) + CQR (fold_3)",
+      "mean_pinball": 0.02443,
+      "pinball_p10": 0.016,
+      "pinball_p50": 0.033,
+      "pinball_p90": 0.02428,
+      "winkler_score": 0.4029,
+      "coverage_all_pct": 58.6,
+      "coverage_liquid_pct": 55.6,
+      "coverage_sparse_pct": 71.2,
+      "avg_band_width_pct": 13.3,
+      "p50_rmse_log": 0.1071,
+      "p50_mdape_pct": 3.98,
+      "p50_mae_thb": 31.91
+    },
+    {
+      "model": "LightGBM Pure JP Quantile + CQR",
+      "mean_pinball": 0.02479,
+      "pinball_p10": 0.01619,
+      "pinball_p50": 0.03475,
+      "pinball_p90": 0.02342,
+      "winkler_score": 0.3961,
+      "coverage_all_pct": 60.7,
+      "coverage_liquid_pct": 57.8,
+      "coverage_sparse_pct": 73.0,
+      "avg_band_width_pct": 14.0,
+      "p50_rmse_log": 0.1094,
+      "p50_mdape_pct": 4.47,
+      "p50_mae_thb": 32.95
+    },
+    {
+      "model": "Ridge Linear Momentum (JP)",
+      "mean_pinball": 0.02398,
+      "pinball_p10": 0.01762,
+      "pinball_p50": 0.03214,
+      "pinball_p90": 0.02218,
+      "winkler_score": 0.398,
+      "coverage_all_pct": 75.5,
+      "coverage_liquid_pct": 73.1,
+      "coverage_sparse_pct": 85.4,
+      "avg_band_width_pct": 17.4,
+      "p50_rmse_log": 0.106,
+      "p50_mdape_pct": 3.81,
+      "p50_mae_thb": 31.57
+    },
+    {
+      "model": "Naive Random Walk (fold_3)",
+      "mean_pinball": 0.02454,
+      "pinball_p10": 0.01856,
+      "pinball_p50": 0.03317,
+      "pinball_p90": 0.0219,
+      "winkler_score": 0.4046,
+      "coverage_all_pct": 73.7,
+      "coverage_liquid_pct": 71.0,
+      "coverage_sparse_pct": 85.0,
+      "avg_band_width_pct": 17.3,
+      "p50_rmse_log": 0.1072,
+      "p50_mdape_pct": 3.99,
+      "p50_mae_thb": 31.1
+    }
+  ],
+  "bullish_classifier": {
+    "roc_auc": 0.7128,
+    "pr_auc": 0.5148,
+    "val_bullish_rate_pct": 31.0
+  },
+  "coldstart_unseen_jp_sets": {
+    "unseen_jp_sets": 11,
+    "n_unseen_cards": 272,
+    "p50_mdape_pct": 46.89,
+    "p10_p90_coverage_pct": 65.1
+  },
+  "cqr_calibrator": {
+    "target_coverage": 0.8,
+    "sparse_days_threshold": 14.0,
+    "max_scale_add": 0.4,
+    "scale_add_liquid": 0.0,
+    "scale_add_sparse": 0.2089,
+    "cal_vol_ref": 0.0188
+  },
+  "feature_importance_p50": [
+    {
+      "feature": "macro_idx_ret_14d",
+      "importance_pct": 12.9
+    },
+    {
+      "feature": "macro_idx_dd_from_peak",
+      "importance_pct": 11.2
+    },
+    {
+      "feature": "card_age_years",
+      "importance_pct": 10.86
+    },
+    {
+      "feature": "fx_thb_usd_zscore_90d",
+      "importance_pct": 7.34
+    },
+    {
+      "feature": "macro_idx_ret_30d",
+      "importance_pct": 7.13
+    },
+    {
+      "feature": "dist_from_90d_high",
+      "importance_pct": 6.07
+    },
+    {
+      "feature": "rarity_te",
+      "importance_pct": 5.59
+    },
+    {
+      "feature": "rsi_4w",
+      "importance_pct": 4.2
+    },
+    {
+      "feature": "fx_thb_jpy_ret_14d",
+      "importance_pct": 3.48
+    },
+    {
+      "feature": "fx_thb_jpy_ret_30d",
+      "importance_pct": 3.11
+    },
+    {
+      "feature": "log_price_thb_t",
+      "importance_pct": 2.97
+    },
+    {
+      "feature": "price_to_td_med_45d",
+      "importance_pct": 2.74
+    }
+  ]
+}

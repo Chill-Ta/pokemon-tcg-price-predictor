@@ -1,10 +1,26 @@
+# Python / ML
+.venv/
+model/.venv/
 ml/.venv/
-ml/__pycache__/
-ml/data/
+**/__pycache__/
 *.pyc
+model/data/
+ml/data/
+
+# Optional: ignore heavy training artifacts (keep api/artifacts/ for running the app)
+model/artifacts/**/*.joblib
+model/artifacts/**/*.pt
+model/artifacts/**/cards_catalog.json
+
+# Web (Next.js)
 web/node_modules/
 web/.next/
 web/out/
 web/.vercel/
+
+# OS / Local
+.env
+.env.local
 .DS_Store
+Thumbs.db
 *.log

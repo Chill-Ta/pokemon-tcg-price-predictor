@@ -248,3 +248,90 @@ export interface PortfolioBatchReport {
   warnings: string[];
   inferenceTimeMs: number;
 }
+
+// ── Thai (TH) & Japanese (JP) Multi-Market Types ─────────────────────────
+
+export interface ThaiCardItem {
+  card_uid: string;
+  set_code: string;
+  set_name_th: string;
+  series: string;
+  release_date: string;
+  name_th: string;
+  name_en: string;
+  card_number: string;
+  rarity: string;
+  image_url: string;
+  price_thb: number;
+  raw_cardstreet_thb: number;
+  price_adjusted_note: boolean;
+  jp_price_thb: number | null;
+  th_to_jp_ratio: number | null;
+  fair_value_p10_thb: number;
+  fair_value_p50_thb: number;
+  fair_value_p90_thb: number;
+  forecast_4w_p10_thb: number;
+  forecast_4w_p50_thb: number;
+  forecast_4w_p90_thb: number;
+  expected_return_4w_pct: number;
+  signal: string;
+  liquidity_label: string;
+  snapshot_date: string;
+}
+
+export interface GradingRoiOption {
+  company: string;
+  exit_platform: string;
+  exit_platform_th: string;
+  turnaround_weeks: number;
+  total_cost_thb: number;
+  grading_overhead_thb: number;
+  expected_customs_vat_thb: number;
+  grade10_net_thb: number;
+  grade9_net_thb: number;
+  expected_profit_thb: number;
+  downside_profit_thb: number;
+  upside_profit_thb: number;
+  expected_roi_pct: number;
+  breakeven_gem10_pct: number;
+  is_worth_grading: boolean;
+}
+
+export interface ThaiCardDetailResponse {
+  card: ThaiCardItem;
+  gradingOptions: GradingRoiOption[];
+  bestGrading: GradingRoiOption | null;
+}
+
+export interface JpCardItem {
+  product_id: number;
+  jp_set_code: string;
+  name_en: string;
+  card_number: string;
+  rarity: string;
+  release_date: string;
+  price_thb: number;
+  price_usd: number;
+  low_usd: number | null;
+  high_usd: number | null;
+  return_4w_pct: number;
+  forecast_4w_p10_thb: number;
+  forecast_4w_p50_thb: number;
+  forecast_4w_p90_thb: number;
+  expected_return_4w_pct: number;
+  bullish_prob: number;
+  signal: string;
+}
+
+export interface JpChartPoint {
+  date: string;
+  actual_thb: number | null;
+  forecast_thb: number | null;
+  p10_thb: number | null;
+  p90_thb: number | null;
+}
+
+export interface JpCardDetailResponse {
+  card: JpCardItem;
+  chartSeries: JpChartPoint[];
+}

@@ -27,8 +27,8 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 TCGCSV_PATH = ARTIFACTS_DIR / "tcgcsv_latest.json"
 PRICECHARTING_PATH = ARTIFACTS_DIR / "pricecharting_psa.json"
 PRICECHARTING_DIR = (
-    REPO_DIR / "ml" / "data" / "pricecharting"
-    if (REPO_DIR / "ml").exists()
+    REPO_DIR / "model" / "data" / "pricecharting"
+    if (REPO_DIR / "model").exists()
     else BASE_DIR / "data" / "pricecharting"
 )
 
@@ -75,6 +75,33 @@ DEFAULT_HORIZON_WEEKS: int = 52  # Default 1 year (not fixed to 4 weeks)
 
 TCGCSV_DATA: Dict[str, Any] = {}
 PRICECHARTING_DATA: Dict[str, Any] = {}
+THAI_CATALOG: List[Dict[str, Any]] = []
+THAI_BY_ID: Dict[str, Dict[str, Any]] = {}
+JP_CATALOG: List[Dict[str, Any]] = []
+JP_BY_ID: Dict[int, Dict[str, Any]] = {}
+
+
+def _load_multi_market_catalogs() -> None:
+    global THAI_CATALOG, THAI_BY_ID, JP_CATALOG, JP_BY_ID
+    th_path = ARTIFACTS_DIR / "thai_cards_catalog.json"
+    if th_path.exists():
+        try:
+            with open(th_path, "r", encoding="utf-8") as f:
+                THAI_CATALOG = json.load(f)
+            THAI_BY_ID = {str(c["card_uid"]): c for c in THAI_CATALOG}
+        except Exception:
+            THAI_CATALOG, THAI_BY_ID = [], {}
+    jp_path = ARTIFACTS_DIR / "jp_cards_catalog.json"
+    if jp_path.exists():
+        try:
+            with open(jp_path, "r", encoding="utf-8") as f:
+                JP_CATALOG = json.load(f)
+            JP_BY_ID = {int(c["product_id"]): c for c in JP_CATALOG}
+        except Exception:
+            JP_CATALOG, JP_BY_ID = [], {}
+
+
+_load_multi_market_catalogs()
 
 
 def _reload_external_sources() -> None:
@@ -424,7 +451,7 @@ def trigger_tcgcsv_sync() -> Dict[str, Any]:
         try:
             from services.fetch_tcgcsv import sync_tcgcsv_prices
         except ImportError:
-            from ml.fetch_tcgcsv import sync_tcgcsv_prices
+            from model.en_market.fetch_tcgcsv import sync_tcgcsv_prices
 
         result = sync_tcgcsv_prices(catalog_path=ARTIFACTS_DIR / "cards_catalog.json", out_path=TCGCSV_PATH)
         _reload_external_sources()
@@ -471,7 +498,7 @@ async def upload_pricecharting_csv(file: UploadFile = File(...)) -> Dict[str, An
         try:
             from services.ingest_pricecharting import ingest_pricecharting
         except ImportError:
-            from ml.ingest_pricecharting import ingest_pricecharting
+            from model.en_market.ingest_pricecharting import ingest_pricecharting
 
         result = ingest_pricecharting(
             input_dir=PRICECHARTING_DIR,
@@ -1250,4 +1277,223 @@ async def predict_portfolio_csv(
             "warnings": warnings,
             "inferenceTimeMs": round((time.perf_counter() - t0) * 1000.0, 1),
         },
+    }
+
+
+# ── Multi-Market Endpoints: Thai (TH) & Japanese (JP) + Grading ROI ──────────
+
+PLATFORM_LABELS_TH: Dict[str, str] = {
+    "facebook_local": "กลุ่ม Facebook / นัดรับ",
+    "shopee_lazada": "Shopee / Lazada",
+    "ebay_intl": "eBay ต่างประเทศ",
+}
+
+
+class GradingRoiRequest(BaseModel):
+    raw_price_thb: float = Field(default=3000.0, ge=50.0, le=500000.0)
+    expected_return_4w_pct: float = Field(default=0.0, ge=-50.0, le=80.0)
+    gem10_prob_pct: float = Field(default=50.0, ge=5.0, le=95.0)
+    customs_risk_pct: float = Field(default=15.0, ge=0.0, le=100.0)
+
+
+def _compute_grading_roi_options(
+    raw_price_thb: float,
+    ret_p10: float = -0.09,
+    ret_p50: float = 0.0,
+    ret_p90: float = 0.09,
+    gem10_prob: float = 0.50,
+    customs_prob: float = 0.15,
+) -> List[Dict[str, Any]]:
+    from model.thai_market.grading_roi import ThaiGradingConfig, compare_grading_options_table
+
+    p9 = max(0.05, min(0.85, (1.0 - gem10_prob) * 0.78))
+    p8 = max(0.0, 1.0 - gem10_prob - p9)
+    cfg = ThaiGradingConfig(
+        prob_grade_10=gem10_prob,
+        prob_grade_9=p9,
+        prob_grade_8_or_less=p8,
+        customs_inspect_prob=customs_prob,
+    )
+    df = compare_grading_options_table(raw_price_thb, ret_p10, ret_p50, ret_p90, cfg=cfg)
+    rows: List[Dict[str, Any]] = []
+    for _, r in df.iterrows():
+        plat = str(r["exit_platform"])
+        be = float(r["breakeven_gem10_rate"])
+        rows.append(
+            {
+                "company": str(r["company"]),
+                "exit_platform": plat,
+                "exit_platform_th": PLATFORM_LABELS_TH.get(plat, plat),
+                "turnaround_weeks": int(r["turnaround_weeks"]),
+                "total_cost_thb": float(r["total_cost_thb"]),
+                "grading_overhead_thb": float(r["grading_overhead_thb"]),
+                "expected_customs_vat_thb": float(r["expected_customs_vat_thb"]),
+                "grade10_net_thb": float(r["grade10_net_p50_thb"]),
+                "grade9_net_thb": float(r["grade9_net_p50_thb"]),
+                "expected_profit_thb": float(r["expected_profit_p50_thb"]),
+                "downside_profit_thb": float(r["expected_profit_p10_thb"]),
+                "upside_profit_thb": float(r["expected_profit_p90_thb"]),
+                "expected_roi_pct": float(r["expected_roi_pct"]),
+                "breakeven_gem10_pct": round(min(100.0, be * 100.0), 1),
+                "is_worth_grading": bool(float(r["expected_profit_p50_thb"]) > 0 and float(r["grading_alpha_vs_raw_thb"]) > 0),
+            }
+        )
+    return rows
+
+
+@app.get("/api/thai/cards")
+def search_thai_cards(
+    q: str = Query(default="", description="ค้นหาชื่อการ์ดไทย/อังกฤษ รหัสชุด หรือความหายาก"),
+    set_code: str = Query(default="", description="กรองตามรหัสชุด เช่น SV8a, MA1"),
+    rarity: str = Query(default="", description="กรองตามระดับความหายาก เช่น SAR, SR, AR"),
+    limit: int = Query(default=24, ge=1, le=60),
+) -> Dict[str, Any]:
+    query = q.strip().lower()
+    sc_f = set_code.strip().lower()
+    rar_f = rarity.strip().lower()
+
+    matched = []
+    for c in THAI_CATALOG:
+        if sc_f and str(c.get("set_code", "")).lower() != sc_f:
+            continue
+        if rar_f and str(c.get("rarity", "")).lower() != rar_f:
+            continue
+        if query:
+            hay = f"{c.get('name_th','')} {c.get('name_en','')} {c.get('set_code','')} {c.get('set_name_th','')} {c.get('card_number','')} {c.get('rarity','')}".lower()
+            if query not in hay:
+                continue
+        matched.append(c)
+        if len(matched) >= limit:
+            break
+
+    sets_avail = sorted({str(c["set_code"]) for c in THAI_CATALOG})
+    rarities_avail = sorted({str(c["rarity"]) for c in THAI_CATALOG})
+    return {
+        "cards": matched,
+        "total_catalog": len(THAI_CATALOG),
+        "sets": sets_avail,
+        "rarities": rarities_avail,
+    }
+
+
+@app.get("/api/thai/cards/{card_uid}")
+def get_thai_card_detail(
+    card_uid: str,
+    gem10_prob_pct: float = Query(default=50.0, ge=5.0, le=95.0),
+) -> Dict[str, Any]:
+    card = THAI_BY_ID.get(card_uid)
+    if not card:
+        raise HTTPException(status_code=404, detail="ไม่พบการ์ดภาษาไทยที่ระบุ")
+
+    p0 = float(card["price_thb"])
+    r10 = math.log(max(1.0, float(card["forecast_4w_p10_thb"])) / max(1.0, p0))
+    r50 = math.log(max(1.0, float(card["forecast_4w_p50_thb"])) / max(1.0, p0))
+    r90 = math.log(max(1.0, float(card["forecast_4w_p90_thb"])) / max(1.0, p0))
+
+    grading_options = _compute_grading_roi_options(
+        raw_price_thb=p0,
+        ret_p10=r10,
+        ret_p50=r50,
+        ret_p90=r90,
+        gem10_prob=gem10_prob_pct / 100.0,
+    )
+    return {
+        "card": card,
+        "gradingOptions": grading_options,
+        "bestGrading": grading_options[0] if grading_options else None,
+    }
+
+
+@app.post("/api/thai/grading-roi")
+def calculate_thai_grading_roi(req: GradingRoiRequest) -> Dict[str, Any]:
+    r50 = math.log(max(0.2, 1.0 + req.expected_return_4w_pct / 100.0))
+    options = _compute_grading_roi_options(
+        raw_price_thb=req.raw_price_thb,
+        ret_p10=r50 - 0.10,
+        ret_p50=r50,
+        ret_p90=r50 + 0.10,
+        gem10_prob=req.gem10_prob_pct / 100.0,
+        customs_prob=req.customs_risk_pct / 100.0,
+    )
+    return {"options": options, "best": options[0] if options else None}
+
+
+@app.get("/api/jp/cards")
+def search_jp_cards(
+    q: str = Query(default="", description="ค้นหาชื่อการ์ดญี่ปุ่น (อังกฤษ) รหัสชุด หรือความหายาก"),
+    set_code: str = Query(default="", description="กรองตามรหัสชุด JP เช่น SV8a, SV2a, S6a"),
+    rarity: str = Query(default="", description="กรองตามระดับความหายาก เช่น SAR, SR, AR"),
+    limit: int = Query(default=24, ge=1, le=60),
+) -> Dict[str, Any]:
+    query = q.strip().lower()
+    sc_f = set_code.strip().lower()
+    rar_f = rarity.strip().lower()
+
+    matched = []
+    for c in JP_CATALOG:
+        if sc_f and str(c.get("jp_set_code", "")).lower() != sc_f:
+            continue
+        if rar_f and str(c.get("rarity", "")).lower() != rar_f:
+            continue
+        if query:
+            hay = f"{c.get('name_en','')} {c.get('jp_set_code','')} {c.get('card_number','')} {c.get('rarity','')}".lower()
+            if query not in hay:
+                continue
+        # Return summary without full 68-week history array for fast list view
+        matched.append({k: v for k, v in c.items() if k != "history"})
+        if len(matched) >= limit:
+            break
+
+    sets_avail = sorted({str(c["jp_set_code"]) for c in JP_CATALOG})
+    rarities_avail = sorted({str(c["rarity"]) for c in JP_CATALOG})
+    return {
+        "cards": matched,
+        "total_catalog": len(JP_CATALOG),
+        "sets": sets_avail,
+        "rarities": rarities_avail,
+    }
+
+
+@app.get("/api/jp/cards/{product_id}")
+def get_jp_card_detail(product_id: int) -> Dict[str, Any]:
+    card = JP_BY_ID.get(product_id)
+    if not card:
+        raise HTTPException(status_code=404, detail="ไม่พบการ์ดญี่ปุ่นที่ระบุ")
+
+    hist = card.get("history") or []
+    chart_series = [
+        {
+            "date": h["date"],
+            "actual_thb": h["price_thb"],
+            "forecast_thb": None,
+            "p10_thb": None,
+            "p90_thb": None,
+        }
+        for h in hist
+    ]
+    if hist:
+        last_dt = pd.to_datetime(hist[-1]["date"])
+        p0 = float(card["price_thb"])
+        p10 = float(card["forecast_4w_p10_thb"])
+        p50 = float(card["forecast_4w_p50_thb"])
+        p90 = float(card["forecast_4w_p90_thb"])
+        chart_series[-1]["forecast_thb"] = p0
+        chart_series[-1]["p10_thb"] = p0
+        chart_series[-1]["p90_thb"] = p0
+        for step in (1, 2, 3, 4):
+            frac = step / 4.0
+            f_dt = (last_dt + pd.Timedelta(weeks=step)).strftime("%Y-%m-%d")
+            chart_series.append(
+                {
+                    "date": f"{f_dt} (+{step}สัปดาห์)",
+                    "actual_thb": None,
+                    "forecast_thb": round(p0 + (p50 - p0) * frac, 2),
+                    "p10_thb": round(p0 + (p10 - p0) * math.sqrt(frac), 2),
+                    "p90_thb": round(p0 + (p90 - p0) * math.sqrt(frac), 2),
+                }
+            )
+
+    return {
+        "card": {k: v for k, v in card.items() if k != "history"},
+        "chartSeries": chart_series,
     }

@@ -1,0 +1,162 @@
+{
+  "version": "2.0.0-en-pokemon-tcg",
+  "elapsed_sec": 76.26,
+  "total_rows": 214430,
+  "unique_cards": 5067,
+  "date_range": "2024-01-09 -> 2026-03-23",
+  "warmup_weeks_dropped": 8,
+  "walk_forward_folds": [
+    {
+      "fold": "fold_1",
+      "val_start": "2025-10-13",
+      "val_end": "2025-12-01",
+      "n_val": 10994,
+      "lgb_pinball": 0.02964,
+      "rw_pinball": 0.03141,
+      "lgb_winkler": 0.4601,
+      "rw_winkler": 0.5128,
+      "lgb_coverage_pct": 83.9,
+      "lgb_p50_mdape_pct": 5.11
+    },
+    {
+      "fold": "fold_2",
+      "val_start": "2025-12-08",
+      "val_end": "2026-01-26",
+      "n_val": 11445,
+      "lgb_pinball": 0.02735,
+      "rw_pinball": 0.02733,
+      "lgb_winkler": 0.4301,
+      "rw_winkler": 0.4409,
+      "lgb_coverage_pct": 71.9,
+      "lgb_p50_mdape_pct": 4.63
+    },
+    {
+      "fold": "fold_3",
+      "val_start": "2026-02-02",
+      "val_end": "2026-03-23",
+      "n_val": 11542,
+      "lgb_pinball": 0.03573,
+      "rw_pinball": 0.03984,
+      "lgb_winkler": 0.5518,
+      "rw_winkler": 0.64,
+      "lgb_coverage_pct": 70.2,
+      "lgb_p50_mdape_pct": 6.48
+    }
+  ],
+  "latest_fold_benchmarks": [
+    {
+      "model": "LightGBM EN Quantile + CQR (fold_3)",
+      "mean_pinball": 0.03573,
+      "pinball_p10": 0.02259,
+      "pinball_p50": 0.05202,
+      "pinball_p90": 0.03259,
+      "winkler_score": 0.5518,
+      "coverage_all_pct": 70.2,
+      "coverage_liquid_pct": 68.7,
+      "coverage_sparse_pct": 81.1,
+      "avg_band_width_pct": 23.9,
+      "p50_rmse_log": 0.1577,
+      "p50_mdape_pct": 6.48,
+      "p50_mae_thb": 554.1
+    },
+    {
+      "model": "Naive Random Walk (fold_3)",
+      "mean_pinball": 0.03984,
+      "pinball_p10": 0.02289,
+      "pinball_p50": 0.05552,
+      "pinball_p90": 0.04111,
+      "winkler_score": 0.64,
+      "coverage_all_pct": 62.1,
+      "coverage_liquid_pct": 59.4,
+      "coverage_sparse_pct": 81.2,
+      "avg_band_width_pct": 20.1,
+      "p50_rmse_log": 0.1637,
+      "p50_mdape_pct": 7.21,
+      "p50_mae_thb": 584.75
+    },
+    {
+      "model": "Ridge Linear Momentum",
+      "mean_pinball": 0.03718,
+      "pinball_p10": 0.02163,
+      "pinball_p50": 0.05121,
+      "pinball_p90": 0.0387,
+      "winkler_score": 0.6033,
+      "coverage_all_pct": 65.7,
+      "coverage_liquid_pct": 63.5,
+      "coverage_sparse_pct": 81.4,
+      "avg_band_width_pct": 20.5,
+      "p50_rmse_log": 0.1572,
+      "p50_mdape_pct": 6.21,
+      "p50_mae_thb": 561.32
+    }
+  ],
+  "bullish_classifier": {
+    "roc_auc": 0.6065,
+    "pr_auc": 0.6622,
+    "val_bullish_rate_pct": 56.4
+  },
+  "coldstart_unseen_cards": {
+    "n_unseen_cards": 1014,
+    "p50_rmse_log": 0.8684,
+    "p50_mdape_pct": 43.93,
+    "p10_p90_coverage_pct": 73.6
+  },
+  "cqr_calibrator": {
+    "target_coverage": 0.8,
+    "sparse_days_threshold": 14.0,
+    "max_scale_add": 0.4,
+    "scale_add_liquid": 0.0155,
+    "scale_add_sparse": 0.0,
+    "cal_vol_ref": 0.029
+  },
+  "feature_importance_p50": [
+    {
+      "feature": "macro_idx_ret_14d",
+      "importance_pct": 18.9
+    },
+    {
+      "feature": "macro_idx_ret_30d",
+      "importance_pct": 15.63
+    },
+    {
+      "feature": "macro_idx_dd_from_peak",
+      "importance_pct": 12.32
+    },
+    {
+      "feature": "fx_thb_usd_ret_14d",
+      "importance_pct": 8.89
+    },
+    {
+      "feature": "fx_thb_usd_zscore_90d",
+      "importance_pct": 8.68
+    },
+    {
+      "feature": "bid_ask_spread_proxy",
+      "importance_pct": 5.85
+    },
+    {
+      "feature": "card_age_years",
+      "importance_pct": 4.7
+    },
+    {
+      "feature": "log1p_sold_30d",
+      "importance_pct": 3.64
+    },
+    {
+      "feature": "rsi_4w",
+      "importance_pct": 2.91
+    },
+    {
+      "feature": "log_price_thb_t",
+      "importance_pct": 2.29
+    },
+    {
+      "feature": "comp_confidence_weight",
+      "importance_pct": 2.21
+    },
+    {
+      "feature": "log1p_days_since_last_sale",
+      "importance_pct": 2.08
+    }
+  ]
+}

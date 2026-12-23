@@ -13,14 +13,16 @@ import {
 } from "lucide-react";
 import BatchCsvTab from "@/components/BatchCsvTab";
 import CardForecasterTab from "@/components/CardForecasterTab";
+import JapanMarketTab from "@/components/JapanMarketTab";
 import ModelInsightsTab from "@/components/ModelInsightsTab";
+import ThaiMarketTab from "@/components/ThaiMarketTab";
 import { API_BASE_URL, fetchMetadata } from "@/lib/apiClient";
 import type { PokemonMetadata } from "@/lib/types";
 
-type TabId = "forecaster" | "portfolio" | "insights";
+type TabId = "thai" | "japan" | "english" | "portfolio" | "insights";
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<TabId>("forecaster");
+  const [activeTab, setActiveTab] = useState<TabId>("thai");
   const [meta, setMeta] = useState<PokemonMetadata | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errMsg, setErrMsg] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export default function HomePage() {
         if (!cancelled) {
           setStatus("error");
           setErrMsg(
-            err instanceof Error ? err.message : "ไม่สามารถเชื่อมต่อ FastAPI Backend ได้"
+            err instanceof Error ? err.message : "Could not connect to FastAPI Backend"
           );
         }
       }
@@ -78,12 +80,12 @@ export default function HomePage() {
                   <Sparkles className="h-4 w-4" />
                 </span>
                 <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                  คาดการณ์ราคาการ์ดโปเกมอน (USD &amp; บาท)
+                  Pokémon TCG Price Tracker &amp; Forecaster (TH • JP • EN)
                 </h1>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                เช็กราคาล่าสุดและดูแนวโน้มราคาการ์ดล่วงหน้าได้สูงสุด 5 ปี • แสดงช่วงราคาต่ำสุด–สูงสุดที่คาด •
-                ประเมินมูลค่ารวมของคอลเลกชันจากไฟล์ Excel / CSV
+                Browse Thai, Japanese, and English card prices in THB &amp; USD • Check PSA vs. CGC grading profitability •
+                Value your Excel / CSV card portfolio
               </p>
             </div>
 
@@ -91,18 +93,18 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
+                aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
               >
                 {isDark ? (
                   <>
                     <Sun className="h-3.5 w-3.5 text-amber-400" />
-                    โหมดสว่าง
+                    Light Mode
                   </>
                 ) : (
                   <>
                     <Moon className="h-3.5 w-3.5 text-indigo-600" />
-                    โหมดมืด
+                    Dark Mode
                   </>
                 )}
               </button>
@@ -110,7 +112,7 @@ export default function HomePage() {
               {status === "loading" && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  กำลังเชื่อมต่อระบบ...
+                  Connecting...
                 </span>
               )}
               {status === "ready" && (
@@ -121,12 +123,12 @@ export default function HomePage() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100"
                 >
                   <Server className="h-3.5 w-3.5" />
-                  ระบบพร้อมใช้งาน • คู่มือ API
+                  API Ready • Docs
                 </a>
               )}
               {status === "error" && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">
-                  เซิร์ฟเวอร์ยังไม่ทำงาน
+                  Backend Offline
                 </span>
               )}
             </div>
@@ -135,9 +137,11 @@ export default function HomePage() {
           <nav className="mt-5 flex gap-1.5 overflow-x-auto">
             {(
               [
-                { id: "forecaster", label: "ค้นหาการ์ด & คาดการณ์ราคา", icon: Search },
-                { id: "portfolio", label: "ประเมินมูลค่าพอร์ตการ์ด (Excel / CSV)", icon: FileSpreadsheet },
-                { id: "insights", label: "ความแม่นยำของระบบ & แหล่งข้อมูล", icon: BarChart3 },
+                { id: "thai", label: "🇹🇭 Thai Cards", icon: Sparkles },
+                { id: "japan", label: "🇯🇵 Japanese Cards", icon: Search },
+                { id: "english", label: "🇺🇸 English Cards", icon: Search },
+                { id: "portfolio", label: "Portfolio (Excel / CSV)", icon: FileSpreadsheet },
+                { id: "insights", label: "Overview & Data Sources", icon: BarChart3 },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
               <button
@@ -162,11 +166,11 @@ export default function HomePage() {
         {status === "error" && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
             <p className="font-semibold">
-              ไม่สามารถเชื่อมต่อ FastAPI Backend ได้ ({API_BASE_URL})
+              Unable to connect to FastAPI Backend ({API_BASE_URL})
             </p>
             <p className="mt-1 text-xs">{errMsg}</p>
             <p className="mt-2 font-mono text-xs text-red-800">
-              วิธีเปิดรันบนเครื่อง: cd api &amp;&amp; uvicorn main:app --reload --port 8000
+              Run locally: cd api &amp;&amp; uvicorn main:app --reload --port 8000
             </p>
           </div>
         )}
@@ -175,14 +179,16 @@ export default function HomePage() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 shadow-sm">
             <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
             <p className="mt-3 text-sm font-medium text-slate-700">
-              กำลังโหลดข้อมูลราคาและแคตตาล็อกการ์ดโปเกมอน...
+              Loading Pokémon card catalogs and market data...
             </p>
           </div>
         )}
 
         {meta && (
           <>
-            {activeTab === "forecaster" && <CardForecasterTab meta={meta} isDark={isDark} />}
+            {activeTab === "thai" && <ThaiMarketTab />}
+            {activeTab === "japan" && <JapanMarketTab isDark={isDark} />}
+            {activeTab === "english" && <CardForecasterTab meta={meta} isDark={isDark} />}
             {activeTab === "portfolio" && <BatchCsvTab isDark={isDark} />}
             {activeTab === "insights" && <ModelInsightsTab meta={meta} isDark={isDark} />}
           </>
@@ -191,19 +197,19 @@ export default function HomePage() {
 
       <footer className="mt-12 border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
         <div>
-          ระบบคาดการณ์ราคาการ์ดโปเกมอน (1 สัปดาห์ – 5 ปี | USD &amp; บาท)
+          Pokémon TCG Price Tracker &amp; Forecaster (Thai • Japanese • English | THB &amp; USD)
         </div>
         <div className="mt-1">
-          อ้างอิงข้อมูล Open-Source:{" "}
+          Data sources: CardStreet (TH), TCGCSV (JP &amp; EN), Frankfurter ECB FX, TickerMint &amp;{" "}
           <a
             href="https://github.com/nayelsdk/Quantitative_Portfolio_Pokemon_Card"
             target="_blank"
             rel="noreferrer"
             className="font-medium text-amber-700 underline hover:text-amber-800"
           >
-            TCGplayer Weekly Price History &amp; Pokémon TCG API
+            TCGplayer Open Dataset
           </a>{" "}
-          (182,109 แถวรายสัปดาห์ / 3,590 การ์ด) • เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุน
+          • For educational purposes only — not financial advice.
         </div>
       </footer>
     </div>

@@ -58,32 +58,50 @@ interface Props {
 }
 
 const HORIZON_PRESETS = [
-  { label: "1 เดือน", weeks: 4 },
-  { label: "3 เดือน", weeks: 13 },
-  { label: "6 เดือน", weeks: 26 },
-  { label: "1 ปี", weeks: 52 },
-  { label: "2 ปี", weeks: 104 },
-  { label: "3 ปี", weeks: 156 },
-  { label: "4 ปี", weeks: 208 },
-  { label: "5 ปี", weeks: 260 },
+  { label: "1 Month", weeks: 4 },
+  { label: "3 Months", weeks: 13 },
+  { label: "6 Months", weeks: 26 },
+  { label: "1 Year", weeks: 52 },
+  { label: "2 Years", weeks: 104 },
+  { label: "3 Years", weeks: 156 },
+  { label: "4 Years", weeks: 208 },
+  { label: "5 Years", weeks: 260 },
 ] as const;
 
-function formatHorizonTh(weeks: number): string {
-  if (weeks < 4) return `${weeks} สัปดาห์`;
-  if (weeks === 4) return "1 เดือน (4 สัปดาห์)";
-  if (weeks === 13) return "3 เดือน";
-  if (weeks === 26) return "6 เดือน";
-  if (weeks === 39) return "9 เดือน";
-  if (weeks % 52 === 0) return `${weeks / 52} ปี`;
+function formatHorizonEn(weeks: number): string {
+  if (weeks < 4) return `${weeks} Week${weeks === 1 ? "" : "s"}`;
+  if (weeks === 4) return "1 Month (4 Weeks)";
+  if (weeks === 13) return "3 Months";
+  if (weeks === 26) return "6 Months";
+  if (weeks === 39) return "9 Months";
+  if (weeks % 52 === 0) {
+    const yrs = weeks / 52;
+    return `${yrs} Year${yrs === 1 ? "" : "s"}`;
+  }
   if (weeks > 52) {
     const yrs = Math.floor(weeks / 52);
     const mos = Math.round((weeks % 52) / 4.333);
-    if (mos <= 0) return `${yrs} ปี`;
-    if (mos >= 12) return `${yrs + 1} ปี`;
-    return `${yrs} ปี ${mos} เดือน`;
+    if (mos <= 0) return `${yrs} Year${yrs === 1 ? "" : "s"}`;
+    if (mos >= 12) return `${yrs + 1} Years`;
+    return `${yrs}Y ${mos}M`;
   }
-  if (weeks % 4 === 0) return `${weeks / 4} เดือน`;
-  return `${weeks} สัปดาห์`;
+  if (weeks % 4 === 0) return `${weeks / 4} Months`;
+  return `${weeks} Weeks`;
+}
+
+function translateDriverLabel(label: string): string {
+  if (!/[\u0E00-\u0E7F]/.test(label)) return label;
+  const lower = label.toLowerCase();
+  if (lower.includes("4w") || label.includes("4 สัปดาห์")) return "4-Week Price Momentum";
+  if (lower.includes("1w") || label.includes("1 สัปดาห์")) return "1-Week Price Momentum";
+  if (lower.includes("vol") || label.includes("ซื้อขาย") || label.includes("วอลุ่ม")) {
+    return "Trading Activity & Volume Surge";
+  }
+  if (label.includes("ผันผวน") || lower.includes("volatility")) return "Price Volatility";
+  if (label.includes("อายุ") || lower.includes("age")) return "Card Age & Vintage Factor";
+  if (label.includes("หายาก") || lower.includes("rarity")) return "Card Rarity Tier";
+  if (label.includes("นิยม") || lower.includes("popularity")) return "Pokémon Popularity";
+  return label.replace(/[^\x20-\x7E]/g, "").trim() || "Market Trend Factor";
 }
 
 export default function CardForecasterTab({ meta, isDark = false }: Props) {
@@ -91,7 +109,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
   const cardBgFill = isDark ? "#0f172a" : "#ffffff";
   const [subMode, setSubMode] = useState<"catalog" | "custom">("catalog");
   const [chartCurrency, setChartCurrency] = useState<"THB" | "USD">("THB");
-  const [horizonWeeks, setHorizonWeeks] = useState<number>(52); // Default 1 ปี (เลือกได้สูงสุด 5 ปี / 260 สัปดาห์)
+  const [horizonWeeks, setHorizonWeeks] = useState<number>(52);
   const [grade, setGrade] = useState<CardGrade>("raw");
 
   // External Data Sources (TCGCSV Live Daily + PriceCharting Multi-Year & PSA 9/10)
@@ -134,6 +152,8 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
   });
   const [customPred, setCustomPred] = useState<CardForecastMetrics | null>(null);
 
+  const horizonText = formatHorizonEn(horizonWeeks);
+
   const handleSelectHorizon = (weeks: number) => {
     const clamped = Math.max(1, Math.min(260, weeks));
     setHorizonWeeks(clamped);
@@ -161,11 +181,11 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
     try {
       const res = await syncTcgcsvPrices();
       setSourceMsg(
-        `อัปเดตราคา TCGCSV สำเร็จ ${res.matchedCards.toLocaleString()}/${res.totalCatalogCards.toLocaleString()} ใบ (${res.snapshotDate}) ใน ${res.elapsedSec}s`
+        `Updated TCGCSV live prices for ${res.matchedCards.toLocaleString()}/${res.totalCatalogCards.toLocaleString()} cards (${res.snapshotDate}) in ${res.elapsedSec}s`
       );
       setRefreshTick((t) => t + 1);
     } catch (err) {
-      setSourceMsg(err instanceof Error ? err.message : "ซิงค์ TCGCSV ไม่สำเร็จ");
+      setSourceMsg(err instanceof Error ? err.message : "Failed to sync TCGCSV prices.");
     } finally {
       setSyncingTcgcsv(false);
     }
@@ -177,11 +197,11 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
     try {
       const res = await uploadPriceChartingCsv(file);
       setSourceMsg(
-        `นำเข้า PriceCharting (${res.fileSaved}) สำเร็จ: จับคู่ได้ ${res.matchedCards.toLocaleString()} ใบ (${res.multiYearCards.toLocaleString()} ใบมีประวัติหลายปี)`
+        `Imported PriceCharting (${res.fileSaved}): matched ${res.matchedCards.toLocaleString()} cards (${res.multiYearCards.toLocaleString()} with multi-year history)`
       );
       setRefreshTick((t) => t + 1);
     } catch (err) {
-      setSourceMsg(err instanceof Error ? err.message : "นำเข้า PriceCharting CSV ไม่สำเร็จ");
+      setSourceMsg(err instanceof Error ? err.message : "Failed to import PriceCharting file.");
     } finally {
       setUploadingPc(false);
     }
@@ -265,6 +285,12 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
   }, [customForm, subMode]);
 
   const activeForecast = subMode === "catalog" ? catalogResp?.forecast : customPred;
+  const translatedDrivers = activeForecast
+    ? activeForecast.drivers.map((d) => ({
+        ...d,
+        label: translateDriverLabel(d.label),
+      }))
+    : [];
 
   const signalStyle = (sig?: string) => {
     if (sig === "Bullish") return "bg-emerald-100 text-emerald-800 border-emerald-200";
@@ -272,10 +298,10 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
     return "bg-slate-100 text-slate-700 border-slate-200";
   };
 
-  const signalLabelTh = (sig?: string) => {
-    if (sig === "Bullish") return "มีแนวโน้มขึ้น";
-    if (sig === "Bearish") return "มีแนวโน้มลง";
-    return "ทรงตัว";
+  const signalLabelEn = (sig?: string) => {
+    if (sig === "Bullish") return "Upward Trend";
+    if (sig === "Bearish") return "Downward Trend";
+    return "Steady";
   };
 
   return (
@@ -294,7 +320,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               }`}
             >
               <Search className="h-3.5 w-3.5" />
-              ค้นหาการ์ดจริงจากแคตตาล็อก (1,200 ใบ)
+              Search English Catalog (1,200 cards)
             </button>
             <button
               type="button"
@@ -306,12 +332,12 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              ลองตั้งค่าการ์ดเพื่อทำนายเอง
+              Custom What-If Simulator
             </button>
           </div>
 
           <div className="text-xs text-slate-500">
-            อัตราแลกเปลี่ยนอ้างอิง:{" "}
+            Reference FX Rate:{" "}
             <strong className="font-mono text-slate-800">
               1 USD = ฿{meta.usd_to_thb}
             </strong>
@@ -323,7 +349,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <CalendarClock className="h-4 w-4 text-amber-600" />
-              ระยะเวลาทำนายล่วงหน้า:
+              Forecast Horizon:
             </span>
             <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
               {HORIZON_PRESETS.map((preset) => (
@@ -351,11 +377,11 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               step={1}
               value={horizonWeeks}
               onChange={(e) => handleSelectHorizon(Number(e.target.value))}
-              aria-label="ระยะเวลาทำนายล่วงหน้า (สัปดาห์)"
+              aria-label="Forecast horizon in weeks"
               className="w-full accent-amber-500"
             />
             <span className="shrink-0 rounded-lg bg-amber-50 px-2.5 py-1 font-mono text-xs font-bold text-amber-900 ring-1 ring-amber-200">
-              {formatHorizonTh(horizonWeeks)}
+              {horizonText}
             </span>
           </div>
         </div>
@@ -366,14 +392,14 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                 <Award className="h-4 w-4 text-indigo-600" />
-                เกรดการ์ดที่ทำนาย:
+                Card Condition / Grade:
               </span>
               <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
                 {(
                   [
-                    ["raw", "การ์ดดิบ (ไม่เกรด)"],
-                    ["psa9", "เกรด PSA 9"],
-                    ["psa10", "เกรด PSA 10"],
+                    ["raw", "Raw (Ungraded)"],
+                    ["psa9", "PSA 9"],
+                    ["psa10", "PSA 10"],
                   ] as const
                 ).map(([gKey, gLabel]) => (
                   <button
@@ -396,7 +422,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               {dataSources?.tcgcsv.loaded && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
                   <Database className="h-3 w-3" />
-                  ราคาล่าสุด: {dataSources.tcgcsv.matchedCards.toLocaleString()} ใบ ({dataSources.tcgcsv.snapshotDate})
+                  Live Prices: {dataSources.tcgcsv.matchedCards.toLocaleString()} cards ({dataSources.tcgcsv.snapshotDate})
                 </span>
               )}
               <button
@@ -410,7 +436,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5 text-emerald-600" />
                 )}
-                อัปเดตราคาวันนี้
+                Refresh Today&apos;s Prices
               </button>
 
               <input
@@ -436,8 +462,8 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                   <Upload className="h-3.5 w-3.5" />
                 )}
                 {dataSources?.pricecharting.loaded
-                  ? `ข้อมูล PSA จริง (${dataSources.pricecharting.matchedCards} ใบ)`
-                  : "เพิ่มไฟล์ราคา PSA 9/10 (.xlsx / .csv)"}
+                  ? `Real PSA Data (${dataSources.pricecharting.matchedCards} cards)`
+                  : "Upload PSA 9/10 File (.xlsx / .csv)"}
               </button>
             </div>
           </div>
@@ -461,7 +487,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="พิมพ์ชื่อการ์ด เช่น Charizard, Pikachu, Umbreon..."
+                  placeholder="Search card name e.g. Charizard, Pikachu, Umbreon..."
                   className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-xs focus:border-amber-500 focus:outline-none"
                 />
               </div>
@@ -527,7 +553,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
             </div>
           </div>
 
-          {/* Right: Real Card Image + 52W Chart + 4W Forecast Cone */}
+          {/* Right: Real Card Image + 52W Chart + Multi-Horizon Forecast Cone */}
           <div className="space-y-5 lg:col-span-8">
             {catalogResp && (
               <>
@@ -549,8 +575,8 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                             {catalogResp.card.rarity} • {catalogResp.card.variant}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            นักวาด: {catalogResp.card.artist} | วางจำหน่าย:{" "}
-                            {catalogResp.card.release_date} | ความนิยม:{" "}
+                            Illustrator: {catalogResp.card.artist} | Released:{" "}
+                            {catalogResp.card.release_date} | Popularity:{" "}
                             {catalogResp.card.popularity_rank}
                           </p>
                         </div>
@@ -559,7 +585,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                             catalogResp.forecast.signal
                           )}`}
                         >
-                          {signalLabelTh(catalogResp.forecast.signal)} • โอกาสราคาขึ้นเกิน 5%:{" "}
+                          {signalLabelEn(catalogResp.forecast.signal)} • Chance of +5% gain:{" "}
                           {(catalogResp.forecast.bullishProb * 100).toFixed(1)}%
                         </span>
                       </div>
@@ -568,7 +594,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
                             <span>
-                              ราคาล่าสุด ({grade === "raw" ? "การ์ดดิบ" : grade === "psa9" ? "PSA 9" : "PSA 10"})
+                              Latest Price ({grade === "raw" ? "Raw" : grade === "psa9" ? "PSA 9" : "PSA 10"})
                             </span>
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -580,12 +606,12 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                               }`}
                             >
                               {catalogResp.forecast.priceSource === "tcgcsv"
-                                ? "ราคาตลาดล่าสุด"
+                                ? "Live Market"
                                 : catalogResp.forecast.priceSource === "pricecharting"
                                 ? "PriceCharting"
                                 : grade === "raw"
                                 ? "TCGplayer"
-                                : "ราคาประมาณการ"}
+                                : "Estimated"}
                             </span>
                           </div>
                           <div className="mt-0.5 text-2xl font-bold text-slate-900">
@@ -598,10 +624,8 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                         <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5">
                           <div className="flex items-center justify-between text-[11px] font-medium text-amber-900">
-                            <span>
-                              ราคาคาดการณ์อีก {catalogResp.forecast.horizonLabel || formatHorizonTh(horizonWeeks)}
-                            </span>
-                            {loadingCard && <span>กำลังอัปเดต...</span>}
+                            <span>Expected Price in {horizonText}</span>
+                            {loadingCard && <span>Updating...</span>}
                           </div>
                           <div className="mt-0.5 flex items-baseline gap-2">
                             <span className="text-2xl font-extrabold text-slate-900">
@@ -633,9 +657,9 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <div className="grid grid-cols-3 gap-2">
                           {(
                             [
-                              ["raw", "การ์ดดิบ (ไม่เกรด)", catalogResp.psaSummary.rawUsd, catalogResp.psaSummary.rawThb],
-                              ["psa9", "เกรด PSA 9", catalogResp.psaSummary.psa9Usd, catalogResp.psaSummary.psa9Thb],
-                              ["psa10", "เกรด PSA 10", catalogResp.psaSummary.psa10Usd, catalogResp.psaSummary.psa10Thb],
+                              ["raw", "Raw (Ungraded)", catalogResp.psaSummary.rawUsd, catalogResp.psaSummary.rawThb],
+                              ["psa9", "PSA 9", catalogResp.psaSummary.psa9Usd, catalogResp.psaSummary.psa9Thb],
+                              ["psa10", "PSA 10", catalogResp.psaSummary.psa10Usd, catalogResp.psaSummary.psa10Thb],
                             ] as const
                           ).map(([gKey, gTitle, usdVal, thbVal]) => (
                             <button
@@ -652,7 +676,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                                 <span>{gTitle}</span>
                                 {gKey !== "raw" && (
                                   <span className="text-[9px] text-indigo-600">
-                                    {catalogResp.psaSummary?.psaSource === "pricecharting" ? "ราคาจริง" : "ประมาณการ"}
+                                    {catalogResp.psaSummary?.psaSource === "pricecharting" ? "Real" : "Est."}
                                   </span>
                                 )}
                               </div>
@@ -669,7 +693,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-xs">
                         <div>
-                          <span className="text-slate-500">ช่วงราคาที่เป็นไปได้ (โอกาส 80%): </span>
+                          <span className="text-slate-500">Expected Range (80% likely): </span>
                           <strong className="font-mono text-slate-900">
                             {fmtUsd(catalogResp.forecast.priceP10Usd)} –{" "}
                             {fmtUsd(catalogResp.forecast.priceP90Usd)}
@@ -680,7 +704,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          ราคาประเมินตามคุณสมบัติการ์ด:{" "}
+                          Attribute Fair Value:{" "}
                           <strong className="text-indigo-700">
                             {fmtUsd(catalogResp.forecast.fairValueUsd)} (
                             {fmtThb(catalogResp.forecast.fairValueThb)})
@@ -696,11 +720,10 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-semibold text-slate-900">
-                        กราฟราคาย้อนหลัง + แนวโน้มล่วงหน้า{" "}
-                        {catalogResp.forecast.horizonLabel || formatHorizonTh(horizonWeeks)}
+                        Price History &amp; {horizonText} Forecast
                       </h3>
                       <p className="text-xs text-slate-500">
-                        เส้นสีดำ = ราคาซื้อขายจริง | เส้นประสีส้ม = ราคาคาดการณ์ | แถบสีเหลือง = ช่วงราคาต่ำสุด–สูงสุดที่เป็นไปได้
+                        Solid line = historical sales | Dashed amber = base forecast | Shaded band = conservative to optimistic range
                       </p>
                     </div>
                     <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -715,7 +738,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                               : "text-slate-600"
                           }`}
                         >
-                          {cur === "THB" ? "บาท (฿)" : "USD ($)"}
+                          {cur === "THB" ? "THB (฿)" : "USD ($)"}
                         </button>
                       ))}
                     </div>
@@ -743,7 +766,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <Area
                           type="monotone"
                           dataKey={chartCurrency === "THB" ? "p90_thb" : "p90_usd"}
-                          name="กรณีตลาดดี (สูงสุดที่คาด)"
+                          name="Optimistic (High)"
                           stroke="#fbbf24"
                           fill={isDark ? "#78350f" : "#fef3c7"}
                           fillOpacity={isDark ? 0.55 : 0.65}
@@ -751,7 +774,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <Area
                           type="monotone"
                           dataKey={chartCurrency === "THB" ? "p10_thb" : "p10_usd"}
-                          name="กรณีตลาดแย่ (ต่ำสุดที่คาด)"
+                          name="Conservative (Low)"
                           stroke="#fbbf24"
                           fill={cardBgFill}
                           fillOpacity={1}
@@ -759,7 +782,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <Line
                           type="monotone"
                           dataKey={chartCurrency === "THB" ? "actual_thb" : "actual_usd"}
-                          name="ราคาจริง"
+                          name="Actual Price"
                           stroke={isDark ? "#f8fafc" : "#0f172a"}
                           strokeWidth={2.2}
                           dot={false}
@@ -767,7 +790,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         <Line
                           type="monotone"
                           dataKey={chartCurrency === "THB" ? "forecast_thb" : "forecast_usd"}
-                          name={`คาดการณ์ ${catalogResp.forecast.horizonLabel || formatHorizonTh(horizonWeeks)}`}
+                          name={`${horizonText} Forecast`}
                           stroke="#d97706"
                           strokeWidth={2.5}
                           strokeDasharray="5 4"
@@ -780,16 +803,16 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               </>
             )}
 
-            {/* 1–5 Year Long-Term Monte Carlo Fan Chart */}
+            {/* 1–5 Year Long-Term Scenario Simulation */}
             {mcResp && (
               <div className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900">
-                      จำลองสถานการณ์ตลาดระยะยาว {mcYears} ปี (จำลอง {mcResp.n_sims.toLocaleString()} รูปแบบ)
+                      {mcYears}-Year Market Scenario Simulator ({mcResp.n_sims.toLocaleString()} simulated paths)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      จำลองความเป็นไปได้จากสถิติราคาจริงของการ์ด (แนวโน้มเฉลี่ย {mcResp.annualized_drift_pct >= 0 ? "+" : ""}{mcResp.annualized_drift_pct}%/ปี • ความผันผวน {mcResp.annualized_vol_pct}%/ปี)
+                      Based on this card&apos;s historical behavior (avg trend {mcResp.annualized_drift_pct >= 0 ? "+" : ""}{mcResp.annualized_drift_pct}%/yr • price swing {mcResp.annualized_vol_pct}%/yr)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -805,16 +828,16 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          {yr} ปี
+                          {yr}Y
                         </button>
                       ))}
                     </div>
                     <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
                       {(
                         [
-                          ["bear", "ซบเซา"],
-                          ["base", "ปกติ"],
-                          ["bull", "ขาขึ้น"],
+                          ["bear", "Slow"],
+                          ["base", "Normal"],
+                          ["bull", "Strong"],
                         ] as const
                       ).map(([sc, lbl]) => (
                         <button
@@ -838,7 +861,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3">
                     <div className="text-[11px] font-medium text-rose-700">
-                      กรณีตลาดซบเซา (แนวรับ)
+                      Slow Market (Low)
                     </div>
                     <div className="mt-0.5 text-base font-bold text-slate-900">
                       {fmtUsd(mcResp.p10Usd)}
@@ -850,7 +873,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
                     <div className="text-[11px] font-medium text-indigo-800">
-                      กรณีปกติ (ค่ากลางที่คาด)
+                      Normal Market (Base)
                     </div>
                     <div className="mt-0.5 text-base font-bold text-slate-900">
                       {fmtUsd(mcResp.p50Usd)}
@@ -863,7 +886,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
                     <div className="text-[11px] font-medium text-emerald-800">
-                      กรณีตลาดคึกคัก (แนวต้าน)
+                      Strong Market (High)
                     </div>
                     <div className="mt-0.5 text-base font-bold text-slate-900">
                       {fmtUsd(mcResp.p90Usd)}
@@ -875,13 +898,13 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="text-[11px] font-medium text-slate-600">
-                      โอกาสราคาสูงกว่าวันนี้
+                      Chance Above Today
                     </div>
                     <div className="mt-0.5 text-xl font-extrabold text-slate-900">
                       {mcResp.probProfitPct}%
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {loadingMc ? "กำลังจำลอง..." : `ครบ ${mcYears} ปี (${mcResp.inferenceTimeMs} ms)`}
+                      {loadingMc ? "Simulating..." : `At ${mcYears}Y (${mcResp.inferenceTimeMs} ms)`}
                     </div>
                   </div>
                 </div>
@@ -909,7 +932,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                       <Area
                         type="monotone"
                         dataKey={chartCurrency === "THB" ? "p90_thb" : "p90_usd"}
-                        name="กรณีตลาดคึกคัก (แนวต้าน)"
+                        name="Strong Market (High)"
                         stroke="#10b981"
                         fill={isDark ? "#065f46" : "#d1fae5"}
                         fillOpacity={isDark ? 0.45 : 0.55}
@@ -917,7 +940,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                       <Area
                         type="monotone"
                         dataKey={chartCurrency === "THB" ? "p10_thb" : "p10_usd"}
-                        name="กรณีตลาดซบเซา (แนวรับ)"
+                        name="Slow Market (Low)"
                         stroke="#f43f5e"
                         fill={cardBgFill}
                         fillOpacity={1}
@@ -925,7 +948,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                       <Line
                         type="monotone"
                         dataKey={chartCurrency === "THB" ? "p50_thb" : "p50_usd"}
-                        name="กรณีปกติ (ค่ากลาง)"
+                        name="Normal Market (Base)"
                         stroke={isDark ? "#818cf8" : "#4f46e5"}
                         strokeWidth={2.8}
                         dot={{ r: 3 }}
@@ -936,17 +959,17 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
               </div>
             )}
 
-            {/* Counterfactual Drivers */}
+            {/* Price Drivers */}
             {activeForecast && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  ปัจจัยที่ส่งผลต่อแนวโน้มราคาการ์ดใบนี้
+                  Key Factors Moving This Card&apos;s Price
                 </h3>
                 <div className="mt-4 h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={activeForecast.drivers}
+                      data={translatedDrivers}
                       layout="vertical"
                       margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
                     >
@@ -963,9 +986,9 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                         tick={{ fontSize: 10, fill: isDark ? "#cbd5e1" : "#334155" }}
                       />
                       <ReferenceLine x={0} stroke="#64748b" />
-                      <Tooltip formatter={(v: number) => [`${v >= 0 ? "+" : ""}${v}%`, "ผลกระทบต่อราคา"]} />
+                      <Tooltip formatter={(v: number) => [`${v >= 0 ? "+" : ""}${v}%`, "Price Impact"]} />
                       <Bar dataKey="deltaPct" radius={[4, 4, 4, 4]}>
-                        {activeForecast.drivers.map((d, i) => (
+                        {translatedDrivers.map((d, i) => (
                           <Cell key={i} fill={d.deltaPct >= 0 ? "#10b981" : "#f43f5e"} />
                         ))}
                       </Bar>
@@ -982,13 +1005,13 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Sparkles className="h-4 w-4 text-amber-500" />
-              ลองตั้งค่าการ์ดเองเพื่อดูราคาคาดการณ์
+              Simulate Your Own Card Scenario
             </h3>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  ความหายาก (Rarity)
+                  Rarity
                 </label>
                 <select
                   value={customForm.rarity}
@@ -1003,7 +1026,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600">ซีรีส์ (Series)</label>
+                <label className="block text-xs font-medium text-slate-600">Series</label>
                 <select
                   value={customForm.series}
                   onChange={(e) => setCustomForm({ ...customForm, series: e.target.value })}
@@ -1021,7 +1044,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-600">ราคาปัจจุบัน</span>
+                  <span className="text-slate-600">Current Price</span>
                   <span className="font-mono font-semibold">
                     {fmtUsd(customForm.current_price_usd)} ({fmtThb(customForm.current_price_usd * meta.usd_to_thb)})
                   </span>
@@ -1041,7 +1064,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
               <div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-600">ผลตอบแทนย้อนหลัง 4 สัปดาห์</span>
+                  <span className="text-slate-600">Past 4-Week Return</span>
                   <span className="font-mono font-semibold">
                     {customForm.return_4w_pct >= 0 ? "+" : ""}
                     {customForm.return_4w_pct}%
@@ -1062,7 +1085,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
               <div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-600">ความคึกคักของการซื้อขาย (เทียบปกติ)</span>
+                  <span className="text-slate-600">Trading Activity (vs. Normal)</span>
                   <span className="font-mono font-semibold">{customForm.vol_surge_ratio}x</span>
                 </div>
                 <input
@@ -1080,8 +1103,8 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
               <div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-600">อายุการ์ด (ปี)</span>
-                  <span className="font-mono font-semibold">{customForm.card_age_years} ปี</span>
+                  <span className="text-slate-600">Card Age (Years)</span>
+                  <span className="font-mono font-semibold">{customForm.card_age_years} yrs</span>
                 </div>
                 <input
                   type="range"
@@ -1107,7 +1130,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                       customPred.signal
                     )}`}
                   >
-                    {signalLabelTh(customPred.signal)} • โอกาสขึ้นเกิน 5%: {(customPred.bullishProb * 100).toFixed(1)}%
+                    {signalLabelEn(customPred.signal)} • Chance of +5% gain: {(customPred.bullishProb * 100).toFixed(1)}%
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
                     <Cpu className="h-3 w-3" /> {customPred.inferenceTimeMs} ms
@@ -1116,7 +1139,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
 
                 <div className="mt-5">
                   <div className="text-xs text-slate-500">
-                    ราคาคาดการณ์อีก {customPred.horizonLabel || formatHorizonTh(horizonWeeks)}
+                    Expected Price in {horizonText}
                   </div>
                   <div className="mt-1 text-3xl font-extrabold text-slate-900">
                     {fmtUsd(customPred.predictedPriceUsd)}{" "}
@@ -1125,7 +1148,7 @@ export default function CardForecasterTab({ meta, isDark = false }: Props) {
                     </span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-slate-600">
-                    ช่วงราคาที่เป็นไปได้ (โอกาส 80%): {fmtUsd(customPred.priceP10Usd)} – {fmtUsd(customPred.priceP90Usd)}{" "}
+                    Expected Range (80% likely): {fmtUsd(customPred.priceP10Usd)} – {fmtUsd(customPred.priceP90Usd)}{" "}
                     ({fmtThb(customPred.priceP10Thb)} – {fmtThb(customPred.priceP90Thb)})
                   </div>
                 </div>
