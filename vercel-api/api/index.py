@@ -1,18 +1,18 @@
 """
-Lightweight Vercel Serverless FastAPI Backend (~18 MB, zero numpy/pandas/lightgbm).
-Reads all 15,000 pre-scored Pokémon TCG cards (TH/JP/EN) directly from Supabase
-PostgreSQL via PostgREST and serves the exact API contract expected by `web/`.
+Lightweight Vercel Serverless FastAPI Backend (~22 MB total, zero numpy/pandas/lightgbm,
+zero external DB pause risk).
+Loads all 15,000 pre-scored Pokémon TCG cards (5,000 TH + 5,000 JP + 5,000 EN) from
+bundled `.json.gz` files (~5 MB) with precomputed in-memory search indexes (< 3ms search).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 import math
 import os
 import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -21,22 +21,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 HERE = Path(__file__).resolve().parent
+DATA_DIR = HERE / "data"
+
 with open(HERE / "metadata.json", "r", encoding="utf-8") as _f:
     META: Dict[str, Any] = json.load(_f)
 
 USD_TO_THB: float = float(META.get("usd_to_thb", 34.5))
-SUPABASE_URL: str = os.getenv(
-    "SUPABASE_URL", "https://lhqnufveiwhnmkfcnquc.supabase.co"
-).strip().rstrip("/")
-SUPABASE_KEY: str = (
-    os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
-    or os.getenv("SUPABASE_ANON_KEY", "").strip()
-    or "sb_publishable_7861gFDhG-wrzlMB2J5XUw_ND0hDPVM"
-)
 
 app = FastAPI(
-    title="Pokémon TCG Price Forecaster API (Vercel + Supabase)",
-    version="2.0.0-vercel",
+    title="Pokémon TCG Price Forecaster API (Vercel Standalone)",
+    version="2.1.0-vercel",
 )
 
 cors_origins = os.getenv("CORS_ORIGINS", "*").split(",")
@@ -49,42 +43,117 @@ app.add_middleware(
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-_META_CACHE: Dict[str, Dict[str, Any]] = {}
+
+# ── Lazy-loaded, cached per-market indexes (fast cold start + <3ms warm search) ──
+
+_TH_CACHE: Optional[Dict[str, Any]] = None
+_JP_CACHE: Optional[Dict[str, Any]] = None
+_EN_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _load_gz_json(filename: str) -> List[Dict[str, Any]]:
+    with gzip.open(DATA_DIR / filename, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _get_th() -> Dict[str, Any]:
+    global _TH_CACHE
+    if _TH_CACHE is not None:
+        return _TH_CACHE
+    raw = _load_gz_json("thai_cards_catalog.json.gz")
+    by_id: Dict[str, Dict[str, Any]] = {}
+    sets_s, rars_s = set(), set()
+    index: List[Tuple[str, str, str, Dict[str, Any]]] = []
+    for c in raw:
+        uid = str(c["card_uid"])
+        by_id[uid] = c
+        sc = str(c.get("set_code", ""))
+        rar = str(c.get("rarity", ""))
+        if sc:
+            sets_s.add(sc)
+        if rar:
+            rars_s.add(rar)
+        hay = f"{c.get('name_th','')} {c.get('name_en','')} {sc} {c.get('set_name_th','')} {c.get('card_number','')} {rar}".lower()
+        summary = {k: v for k, v in c.items() if k != "history"}
+        index.append((sc.lower(), rar.lower(), hay, summary))
+    _TH_CACHE = {
+        "total": len(raw),
+        "by_id": by_id,
+        "sets": sorted(sets_s),
+        "rarities": sorted(rars_s),
+        "index": index,
+    }
+    return _TH_CACHE
+
+
+def _get_jp() -> Dict[str, Any]:
+    global _JP_CACHE
+    if _JP_CACHE is not None:
+        return _JP_CACHE
+    raw = _load_gz_json("jp_cards_catalog.json.gz")
+    by_id: Dict[int, Dict[str, Any]] = {}
+    sets_s, rars_s = set(), set()
+    index: List[Tuple[str, str, str, Dict[str, Any]]] = []
+    for c in raw:
+        pid = int(c["product_id"])
+        by_id[pid] = c
+        sc = str(c.get("jp_set_code", ""))
+        rar = str(c.get("rarity", ""))
+        if sc:
+            sets_s.add(sc)
+        if rar:
+            rars_s.add(rar)
+        hay = f"{c.get('name_en','')} {sc} {c.get('card_number','')} {rar}".lower()
+        summary = {k: v for k, v in c.items() if k != "history"}
+        index.append((sc.lower(), rar.lower(), hay, summary))
+    _JP_CACHE = {
+        "total": len(raw),
+        "by_id": by_id,
+        "sets": sorted(sets_s),
+        "rarities": sorted(rars_s),
+        "index": index,
+    }
+    return _JP_CACHE
+
+
+def _get_en() -> Dict[str, Any]:
+    global _EN_CACHE
+    if _EN_CACHE is not None:
+        return _EN_CACHE
+    raw = _load_gz_json("cards_catalog.json.gz")
+    by_id: Dict[str, Dict[str, Any]] = {}
+    sets_s, rars_s = set(), set()
+    set_codes: Dict[str, str] = {}
+    index: List[Tuple[str, str, str, Dict[str, Any]]] = []
+    for c in raw:
+        cid = str(c["card_variant_id"])
+        by_id[cid] = c
+        col = str(c.get("collection", ""))
+        rar = str(c.get("rarity", ""))
+        if col:
+            sets_s.add(col)
+            if col not in set_codes:
+                card_id = str(c.get("card_id", ""))
+                pfx = card_id.split("-")[0] if "-" in card_id else card_id
+                if pfx:
+                    set_codes[col] = pfx.upper()
+        if rar:
+            rars_s.add(rar)
+        hay = f"{c.get('name','')} {col} {c.get('series','')} {rar} {c.get('card_id','')}".lower()
+        index.append((col.lower(), rar.lower(), hay, c))
+    _EN_CACHE = {
+        "total": len(raw),
+        "by_id": by_id,
+        "sets": sorted(sets_s),
+        "set_codes": set_codes,
+        "rarities": sorted(rars_s),
+        "index": index,
+    }
+    return _EN_CACHE
 
 
 def to_thb(usd: float) -> float:
     return round(usd * USD_TO_THB, 2)
-
-
-def _sb_get(table: str, params: Dict[str, str], timeout: float = 8.0) -> List[Dict[str, Any]]:
-    qs = urllib.parse.urlencode(params, safe=".,()*:")
-    url = f"{SUPABASE_URL}/rest/v1/{table}?{qs}"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
-            "Accept": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Supabase query failed: {exc}")
-
-
-def _sb_meta(market: str) -> Dict[str, Any]:
-    if market in _META_CACHE:
-        return _META_CACHE[market]
-    rows = _sb_get(
-        "catalog_meta",
-        {"market": f"eq.{market}", "select": "market,total_cards,sets,rarities,extra"},
-    )
-    if rows:
-        _META_CACHE[market] = rows[0]
-        return rows[0]
-    return {"market": market, "total_cards": 0, "sets": [], "rarities": [], "extra": {}}
 
 
 def _format_horizon_label(weeks: int) -> str:
@@ -205,12 +274,13 @@ def _en_drivers(fmap: Dict[str, Any], ret_pct: float) -> List[Dict[str, Any]]:
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
-    th_meta = _sb_meta("th")
     return {
         "status": "ok",
         "runtime": "vercel-serverless",
-        "storage_backend": "supabase",
-        "thai_cards": th_meta.get("total_cards", 0),
+        "storage_backend": "bundled_gzip_json",
+        "thai_cards": _get_th()["total"],
+        "jp_cards": _get_jp()["total"],
+        "en_cards": _get_en()["total"],
         "usd_to_thb": USD_TO_THB,
     }
 
@@ -227,22 +297,28 @@ def search_thai_cards(
     rarity: str = Query(default=""),
     limit: int = Query(default=24, ge=1, le=60),
 ) -> Dict[str, Any]:
-    meta = _sb_meta("th")
-    params: Dict[str, str] = {"select": "summary", "order": "price_thb.desc", "limit": str(limit)}
-    if set_code.strip():
-        params["set_code"] = f"ilike.{set_code.strip()}"
-    if rarity.strip():
-        params["rarity"] = f"ilike.{rarity.strip()}"
-    if q.strip():
-        safe = q.replace("*", "").replace(",", " ").strip().lower()
-        if safe:
-            params["search_text"] = f"ilike.*{safe}*"
-    rows = _sb_get("cards_th", params)
+    store = _get_th()
+    query = q.strip().lower()
+    sc_f = set_code.strip().lower()
+    rar_f = rarity.strip().lower()
+
+    matched = []
+    for sc_low, rar_low, hay, summary in store["index"]:
+        if sc_f and sc_low != sc_f:
+            continue
+        if rar_f and rar_low != rar_f:
+            continue
+        if query and query not in hay:
+            continue
+        matched.append(summary)
+        if len(matched) >= limit:
+            break
+
     return {
-        "cards": [r["summary"] for r in rows],
-        "total_catalog": int(meta.get("total_cards") or 0),
-        "sets": meta.get("sets") or [],
-        "rarities": meta.get("rarities") or [],
+        "cards": matched,
+        "total_catalog": store["total"],
+        "sets": store["sets"],
+        "rarities": store["rarities"],
     }
 
 
@@ -251,12 +327,12 @@ def get_thai_card_detail(
     card_uid: str,
     gem10_prob_pct: float = Query(default=50.0, ge=5.0, le=95.0),
 ) -> Dict[str, Any]:
-    rows = _sb_get("cards_th", {"card_uid": f"eq.{card_uid}", "select": "summary,history", "limit": "1"})
-    if not rows:
+    card = _get_th()["by_id"].get(card_uid)
+    if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดภาษาไทยที่ระบุ")
     return {
-        "card": rows[0]["summary"],
-        "history": rows[0].get("history") or [],
+        "card": {k: v for k, v in card.items() if k != "history"},
+        "history": card.get("history") or [],
         "gradingOptions": [],
         "bestGrading": None,
     }
@@ -269,32 +345,37 @@ def search_jp_cards(
     rarity: str = Query(default=""),
     limit: int = Query(default=24, ge=1, le=60),
 ) -> Dict[str, Any]:
-    meta = _sb_meta("jp")
-    params: Dict[str, str] = {"select": "summary", "order": "price_thb.desc", "limit": str(limit)}
-    if set_code.strip():
-        params["jp_set_code"] = f"ilike.{set_code.strip()}"
-    if rarity.strip():
-        params["rarity"] = f"ilike.{rarity.strip()}"
-    if q.strip():
-        safe = q.replace("*", "").replace(",", " ").strip().lower()
-        if safe:
-            params["search_text"] = f"ilike.*{safe}*"
-    rows = _sb_get("cards_jp", params)
+    store = _get_jp()
+    query = q.strip().lower()
+    sc_f = set_code.strip().lower()
+    rar_f = rarity.strip().lower()
+
+    matched = []
+    for sc_low, rar_low, hay, summary in store["index"]:
+        if sc_f and sc_low != sc_f:
+            continue
+        if rar_f and rar_low != rar_f:
+            continue
+        if query and query not in hay:
+            continue
+        matched.append(summary)
+        if len(matched) >= limit:
+            break
+
     return {
-        "cards": [r["summary"] for r in rows],
-        "total_catalog": int(meta.get("total_cards") or 0),
-        "sets": meta.get("sets") or [],
-        "rarities": meta.get("rarities") or [],
+        "cards": matched,
+        "total_catalog": store["total"],
+        "sets": store["sets"],
+        "rarities": store["rarities"],
     }
 
 
 @app.get("/api/jp/cards/{product_id}")
 def get_jp_card_detail(product_id: int) -> Dict[str, Any]:
-    rows = _sb_get("cards_jp", {"product_id": f"eq.{product_id}", "select": "summary,history", "limit": "1"})
-    if not rows:
+    card = _get_jp()["by_id"].get(product_id)
+    if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดญี่ปุ่นที่ระบุ")
-    card = rows[0]["summary"]
-    hist = rows[0].get("history") or []
+    hist = card.get("history") or []
     chart_series = [
         {"date": h["date"], "actual_thb": h["price_thb"], "forecast_thb": None, "p10_thb": None, "p90_thb": None}
         for h in hist
@@ -316,7 +397,10 @@ def get_jp_card_detail(product_id: int) -> Dict[str, Any]:
                 "p10_thb": round(p0 + (p10 - p0) * math.sqrt(frac), 2),
                 "p90_thb": round(p0 + (p90 - p0) * math.sqrt(frac), 2),
             })
-    return {"card": card, "chartSeries": chart_series}
+    return {
+        "card": {k: v for k, v in card.items() if k != "history"},
+        "chartSeries": chart_series,
+    }
 
 
 @app.get("/api/cards")
@@ -326,21 +410,19 @@ def search_cards(
     rarity: str = Query(default=""),
     limit: int = Query(default=24, ge=1, le=60),
 ) -> Dict[str, Any]:
-    meta = _sb_meta("en")
-    params: Dict[str, str] = {"select": "summary,features", "order": "latest_price_usd.desc", "limit": str(limit)}
-    if set_name.strip():
-        params["collection"] = f"ilike.{set_name.strip()}"
-    if rarity.strip():
-        params["rarity"] = f"ilike.{rarity.strip()}"
-    if q.strip():
-        safe = q.replace("*", "").replace(",", " ").strip().lower()
-        if safe:
-            params["search_text"] = f"ilike.*{safe}*"
-    rows = _sb_get("cards_en", params)
+    store = _get_en()
+    query = q.strip().lower()
+    set_f = set_name.strip().lower()
+    rar_f = rarity.strip().lower()
+
     items = []
-    for r in rows:
-        c = dict(r["summary"])
-        c["features"] = r.get("features") or {}
+    for col_low, rar_low, hay, c in store["index"]:
+        if set_f and col_low != set_f:
+            continue
+        if rar_f and rar_low != rar_f:
+            continue
+        if query and query not in hay:
+            continue
         raw_usd = float(c.get("latest_price_usd", 0) or 0)
         psa = _psa_info(c, raw_usd)
         items.append({
@@ -364,13 +446,16 @@ def search_cards(
             "latest_volume": c.get("latest_volume", 0),
             "return_4w_pct": c.get("return_4w_pct", 0.0),
         })
+        if len(items) >= limit:
+            break
+
     return {
         "cards": items,
         "total": len(items),
-        "total_catalog": int(meta.get("total_cards") or 0),
-        "sets": meta.get("sets") or [],
-        "set_codes": (meta.get("extra") or {}).get("set_codes") or {},
-        "rarities": meta.get("rarities") or [],
+        "total_catalog": store["total"],
+        "sets": store["sets"],
+        "set_codes": store["set_codes"],
+        "rarities": store["rarities"],
         "usd_to_thb": USD_TO_THB,
         "tcgcsv_synced_at": None,
     }
@@ -383,16 +468,11 @@ def forecast_catalog_card(
     grade: str = Query(default="raw", pattern="^(raw|psa9|psa10)$"),
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    rows = _sb_get(
-        "cards_en",
-        {"card_variant_id": f"eq.{card_variant_id}", "select": "summary,features,history", "limit": "1"},
-    )
-    if not rows:
+    card = _get_en()["by_id"].get(card_variant_id)
+    if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดที่ระบุในแคตตาล็อก")
-    card = dict(rows[0]["summary"])
-    fmap = rows[0].get("features") or {}
-    card["features"] = fmap
-    raw_hist = rows[0].get("history") or []
+    fmap = card.get("features") or {}
+    raw_hist = card.get("history") or []
 
     raw_usd = float(card.get("latest_price_usd", 1.0) or 1.0)
     psa = _psa_info(card, raw_usd)
@@ -525,16 +605,11 @@ def montecarlo_long_term(
     n_sims: int = Query(default=1000, ge=200, le=3000),
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    rows = _sb_get(
-        "cards_en",
-        {"card_variant_id": f"eq.{card_variant_id}", "select": "summary,features,history", "limit": "1"},
-    )
-    if not rows:
+    card = _get_en()["by_id"].get(card_variant_id)
+    if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดที่ระบุในแคตตาล็อก")
-    card = dict(rows[0]["summary"])
-    fmap = rows[0].get("features") or {}
-    card["features"] = fmap
-    hist = rows[0].get("history") or []
+    fmap = card.get("features") or {}
+    hist = card.get("history") or []
 
     raw_usd = float(card.get("latest_price_usd", 1.0) or 1.0)
     psa = _psa_info(card, raw_usd)
