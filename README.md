@@ -102,7 +102,15 @@ npm run dev
 ```
 Open `http://localhost:3000` in your browser.
 
-### 3. Optional: Retrain Models & Rebuild Catalogs
+### 3. Deploy with Docker Compose
+```powershell
+copy .env.docker.example .env
+# Edit NEXT_PUBLIC_API_URL & CORS_ORIGINS in .env for your server/domain
+docker compose up -d --build
+```
+Web UI: `http://localhost:3000` • API Docs: `http://localhost:8000/docs`
+
+### 4. Optional: Retrain Models & Rebuild Catalogs
 ```powershell
 python model/en_market/train_en.py
 python model/jp_market/train_jp.py

@@ -1,24 +1,35 @@
+# FastAPI + LightGBM Production Image
+# Build context: repository root (.)
 FROM python:3.11-slim
 
-# Hugging Face Spaces runs containers as non-root user (uid 1000)
-RUN useradd -m -u 1000 user
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# libgomp1 is required by LightGBM on Linux
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY --chown=user:user main.py .
-COPY --chown=user:user services/ ./services/
-COPY --chown=user:user artifacts/ ./artifacts/
+COPY api/requirements.txt ./api/requirements.txt
+RUN pip install --no-cache-dir -r ./api/requirements.txt
 
-RUN mkdir -p /app/data/pricecharting /app/data/tcgcsv_snapshots && chown -R user:user /app
+# Copy API code, pre-computed artifacts, and the shared grading ROI module
+COPY api ./api
+COPY model/thai_market/__init__.py ./model/thai_market/__init__.py
+COPY model/thai_market/grading_roi.py ./model/thai_market/grading_roi.py
+RUN touch ./model/__init__.py
 
-USER user
-ENV HOME=/home/user \
-    PATH=/home/user/.local/bin:$PATH \
-    PORT=7860
+# Non-root user for security
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app
+USER appuser
 
-EXPOSE 7860
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)" || exit 1
+
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
