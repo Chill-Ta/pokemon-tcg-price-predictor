@@ -227,8 +227,8 @@ export default function ModelInsightsTab({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               {tr(
                 lang,
-                `TCGplayer weekly data (2024: ${meta.eda.total_weekly_rows.toLocaleString()} rows) + TCGCSV archive (2025–2026) across 140 sets (1999–2025). 5,000 single cards loaded (sealed packs excluded).`,
-                `ข้อมูลรายสัปดาห์ TCGplayer (ปี 2024: ${meta.eda.total_weekly_rows.toLocaleString()} แถว) และ TCGCSV (ปี 2025–2026) จาก 140 ชุด (ชุดปี 1999–2025) เปิดค้นหา 5,000 ใบ (คัดใบที่มีราคา/ความนิยมก่อน และตัดแพคซีลออกทั้งหมด)`
+                `TCGplayer weekly data (2024: ${meta.eda.total_weekly_rows.toLocaleString()} rows) + TCGCSV archive (2025–2026) across 141 sets (1999–2025). 5,000 single cards loaded (sealed packs excluded).`,
+                `ข้อมูลรายสัปดาห์ TCGplayer (ปี 2024: ${meta.eda.total_weekly_rows.toLocaleString()} แถว) และ TCGCSV (ปี 2025–2026) จาก 141 ชุด (ชุดปี 1999–2025) เปิดค้นหา 5,000 ใบ (คัดใบที่มีราคา/ความนิยมก่อน และตัดแพคซีลออกทั้งหมด)`
               )}
             </p>
           </div>

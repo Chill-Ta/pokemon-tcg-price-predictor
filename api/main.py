@@ -5,6 +5,7 @@ Serves LightGBM / Hybrid Quantile models + searchable 15,000-card multi-market c
 forecasting up to 5 years, Thailand grading ROI, and dual USD ($) + THB (฿) conversion.
 """
 
+import gzip
 import io
 import json
 import math
@@ -60,11 +61,25 @@ app.add_middleware(
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+VERCEL_DATA_DIR = REPO_DIR / "vercel-api" / "api" / "data"
+
+
+def _load_catalog_json(filename: str) -> List[Dict[str, Any]]:
+    raw_path = ARTIFACTS_DIR / filename
+    if raw_path.exists():
+        with open(raw_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    gz_path = VERCEL_DATA_DIR / f"{filename}.gz"
+    if gz_path.exists():
+        with gzip.open(gz_path, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
 with open(ARTIFACTS_DIR / "metadata.json", "r", encoding="utf-8") as f:
     META: Dict[str, Any] = json.load(f)
 
-with open(ARTIFACTS_DIR / "cards_catalog.json", "r", encoding="utf-8") as f:
-    CATALOG: List[Dict[str, Any]] = json.load(f)
+CATALOG: List[Dict[str, Any]] = _load_catalog_json("cards_catalog.json")
 
 CATALOG_BY_ID: Dict[str, Dict[str, Any]] = {c["card_variant_id"]: c for c in CATALOG}
 CATALOG_BY_CARD_ID: Dict[str, Dict[str, Any]] = {}
@@ -122,11 +137,9 @@ JP_SEARCH_INDEX: List[Tuple[str, str, str, Dict[str, Any]]] = []
 def _load_multi_market_catalogs() -> None:
     global THAI_CATALOG, THAI_BY_ID, THAI_SETS, THAI_RARITIES, THAI_SEARCH_INDEX
     global JP_CATALOG, JP_BY_ID, JP_SETS, JP_RARITIES, JP_SEARCH_INDEX
-    th_path = ARTIFACTS_DIR / "thai_cards_catalog.json"
-    if th_path.exists():
-        try:
-            with open(th_path, "r", encoding="utf-8") as f:
-                THAI_CATALOG = json.load(f)
+    try:
+        THAI_CATALOG = _load_catalog_json("thai_cards_catalog.json")
+        if THAI_CATALOG:
             THAI_BY_ID = {str(c["card_uid"]): c for c in THAI_CATALOG}
             th_sets: set[str] = set()
             th_rars: set[str] = set()
@@ -144,13 +157,11 @@ def _load_multi_market_catalogs() -> None:
             THAI_SETS = sorted(th_sets)
             THAI_RARITIES = sorted(th_rars)
             THAI_SEARCH_INDEX = th_idx
-        except Exception:
-            THAI_CATALOG, THAI_BY_ID, THAI_SETS, THAI_RARITIES, THAI_SEARCH_INDEX = [], {}, [], [], []
-    jp_path = ARTIFACTS_DIR / "jp_cards_catalog.json"
-    if jp_path.exists():
-        try:
-            with open(jp_path, "r", encoding="utf-8") as f:
-                JP_CATALOG = json.load(f)
+    except Exception:
+        THAI_CATALOG, THAI_BY_ID, THAI_SETS, THAI_RARITIES, THAI_SEARCH_INDEX = [], {}, [], [], []
+    try:
+        JP_CATALOG = _load_catalog_json("jp_cards_catalog.json")
+        if JP_CATALOG:
             JP_BY_ID = {int(c["product_id"]): c for c in JP_CATALOG}
             jp_sets: set[str] = set()
             jp_rars: set[str] = set()
@@ -170,8 +181,8 @@ def _load_multi_market_catalogs() -> None:
             JP_SETS = sorted(jp_sets)
             JP_RARITIES = sorted(jp_rars)
             JP_SEARCH_INDEX = jp_idx
-        except Exception:
-            JP_CATALOG, JP_BY_ID, JP_SETS, JP_RARITIES, JP_SEARCH_INDEX = [], {}, [], [], []
+    except Exception:
+        JP_CATALOG, JP_BY_ID, JP_SETS, JP_RARITIES, JP_SEARCH_INDEX = [], {}, [], [], []
 
 
 _load_multi_market_catalogs()

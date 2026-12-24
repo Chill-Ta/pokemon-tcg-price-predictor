@@ -12,13 +12,13 @@ Built with **Next.js (TypeScript + Tailwind CSS + Recharts)** on the frontend an
 Cards in each market are ranked by **market price, chase rarity, and Pokémon/Trainer popularity** first and filled to 5,000 single cards per language (sealed boxes/packs are excluded):
 - **Thai Market (`5,000` cards across 73 sets, 2019–2026):** Selected from `10,251` CardStreet Thailand cards (snapshot Dec 2026). Displays THB and USD prices, estimated fair value, Japanese counterpart reference when available, and a 20-point historical curve anchored to Japanese parity or the market index.
 - **Japanese Market (`5,000` cards across 100 sets, 2016–2026):** Combines 68 weeks of TCGCSV Japanese weekly data (Jan 2025 – Apr 2026) with Sun & Moon (e.g. Tag All Stars, Dream League, GX Ultra Shiny) and Mega Evolution sets. Stores up to 24 weekly price points per card.
-- **English Market (`5,000` cards across 140 sets, 1999–2025):** Combines TCGplayer 2024 weekly history and TCGCSV 2025–2026 single-card data (Base Set through Prismatic Evolutions, Surging Sparks, Paldean Fates, and Mega Evolution). Stores up to 24 weekly price points per card.
+- **English Market (`5,000` cards across 141 sets, 1999–2025):** Combines TCGplayer 2024 weekly history and TCGCSV 2025–2026 single-card data (Base Set through Prismatic Evolutions, Surging Sparks, Paldean Fates, and Mega Evolution). Stores up to 24 weekly price points per card.
 
 ### 2. Forecasting & Scenario View
 - **Forecast Horizon:** Selectable from **1 day up to 5 years** (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `2Y`, `3Y`, `4Y`, `5Y`, plus a week slider).
 - **Condition / Grade Estimates:** Toggle between **Raw (Ungraded)**, **PSA 9**, and **PSA 10** estimates.
 - **50/50 History & Forecast Chart:** Shows historical prices on the left half and projected P10 / P50 / P90 ranges on the right half, with a THB / USD currency toggle.
-- **1–5 Year Scenario Table:** Shows Bear, Base, and Bull paths derived from the 4-week model drift and volatility.
+- **1–5 Year Scenario Chart:** Shows Bear, Base, and Bull fan-chart paths derived from the 4-week model drift and volatility.
 
 ### 3. Thailand Grading Cost Calculator (PSA vs. CGC)
 Available on all three market tabs. Estimates net profit in THB using:
@@ -64,26 +64,26 @@ Available on all three market tabs. Estimates net profit in THB using:
 
 ```text
 pokemon-tcg-price-predictor/
-├── model/                          # Data scripts, EDA, and per-market ML training
-│   ├── en_market/                  # English market training (train_en.py) & price sync
-│   ├── jp_market/                  # Japanese market training (train_jp.py)
-│   ├── thai_market/                # Thai data fetchers, features, grading ROI & training
-│   ├── evaluate_all_models.py      # Side-by-side evaluation across EN / JP / TH
-│   ├── export_api_catalogs.py      # Base catalog exporter for FastAPI
-│   ├── expand_catalogs_5k.py       # Ranks & builds TH / JP / EN catalogs (5,000 cards each)
-│   ├── data/                       # Historical CSVs, snapshots & daily FX rates
-│   └── artifacts/                  # Saved models separated by en_market / jp_market / thai_market
-├── api/                            # FastAPI Backend (local development)
-│   ├── main.py                     # REST endpoints for TH / JP / EN search, forecast & grading ROI
-│   └── artifacts/                  # Pre-computed JSON catalogs & model bundles
-├── vercel-api/                     # Lightweight FastAPI Serverless Backend for Vercel (~3.1 MB gzip catalogs)
-│   ├── api/index.py                # Serves all 15,000 cards directly from bundled .json.gz files
-│   ├── requirements.txt            # Minimal runtime dependencies (fastapi)
-│   └── vercel.json                 # Vercel Python routing config
-└── web/                            # Next.js 15 + Tailwind CSS + Recharts Frontend
-    ├── app/                        # Layout, theme & 3-market navigation
-    ├── components/                 # ThaiMarketTab, JapanMarketTab, CardForecasterTab, BatchCsvTab, ModelInsightsTab, GradingRoiCard, CardZoomModal
-    └── lib/                        # API client, i18n (EN/TH), official set names & shared analytics
+├── web/                            # Frontend (Next.js 15, TypeScript, Tailwind CSS, Recharts)
+│   ├── app/                        # Main page, layout, theme & tab navigation
+│   ├── components/                 # Market tabs (TH / JP / EN), portfolio, grading ROI, zoom modal
+│   └── lib/                        # API client, EN/TH translations, set names & forecast helpers
+│
+├── api/                            # Local FastAPI Backend (full ML runtime for local development)
+│   ├── main.py                     # REST API endpoints for search, forecasting & grading ROI
+│   └── artifacts/                  # Local model bundle & metadata
+│
+├── vercel-api/                     # Lightweight FastAPI Backend (serverless, no heavy ML deps)
+│   ├── api/index.py                # Serves all 15,000 cards from compressed catalogs
+│   ├── api/data/*.json.gz          # Pre-scored TH / JP / EN catalogs (~3.1 MB total)
+│   └── vercel.json                 # Serverless routing config
+│
+└── model/                          # Offline ML Training & Data Pipeline (Python + LightGBM)
+    ├── thai_market/                # Thai data collection, feature engineering, grading ROI & training
+    ├── jp_market/                  # Japanese market hybrid model training (LightGBM + Ridge)
+    ├── en_market/                  # English market model training & price sync
+    ├── expand_catalogs_5k.py       # Builds balanced 5,000-card catalogs per market
+    └── evaluate_all_models.py      # Backtest comparison across TH / JP / EN
 ```
 
 ---
@@ -92,10 +92,12 @@ pokemon-tcg-price-predictor/
 
 ### 1. Start FastAPI Backend (Terminal 1)
 ```powershell
-cd api
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+# Lightweight option (no heavy ML dependencies, loads from bundled .json.gz)
+cd vercel-api
+pip install -r requirements.txt uvicorn
+uvicorn api.index:app --reload --port 8000
 ```
+*(Or run the full local ML backend from `api/` with `pip install -r requirements.txt` and `uvicorn main:app --reload --port 8000`.)*
 API documentation: `http://localhost:8000/docs`
 
 ### 2. Start Next.js Frontend (Terminal 2)
