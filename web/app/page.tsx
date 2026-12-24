@@ -25,7 +25,18 @@ type TabId = "thai" | "japan" | "english" | "portfolio" | "insights";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<TabId>("thai");
+  const [visitedTabs, setVisitedTabs] = useState<Set<TabId>>(() => new Set<TabId>(["thai"]));
   const [meta, setMeta] = useState<PokemonMetadata | null>(null);
+
+  const handleSelectTab = (tab: TabId) => {
+    setActiveTab(tab);
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  };
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -229,7 +240,7 @@ export default function HomePage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => handleSelectTab(id)}
                 className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                   activeTab === id
                     ? "bg-slate-900 text-white shadow-sm"
@@ -276,20 +287,30 @@ export default function HomePage() {
 
         {meta && (
           <>
-            {activeTab === "thai" && (
-              <ThaiMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+            {visitedTabs.has("thai") && (
+              <div className={activeTab === "thai" ? "" : "hidden"}>
+                <ThaiMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+              </div>
             )}
-            {activeTab === "japan" && (
-              <JapanMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+            {visitedTabs.has("japan") && (
+              <div className={activeTab === "japan" ? "" : "hidden"}>
+                <JapanMarketTab isDark={isDark} usdToThb={meta.usd_to_thb} lang={lang} />
+              </div>
             )}
-            {activeTab === "english" && (
-              <CardForecasterTab meta={meta} isDark={isDark} lang={lang} />
+            {visitedTabs.has("english") && (
+              <div className={activeTab === "english" ? "" : "hidden"}>
+                <CardForecasterTab meta={meta} isDark={isDark} lang={lang} />
+              </div>
             )}
-            {activeTab === "portfolio" && (
-              <BatchCsvTab isDark={isDark} lang={lang} usdToThb={meta.usd_to_thb} />
+            {visitedTabs.has("portfolio") && (
+              <div className={activeTab === "portfolio" ? "" : "hidden"}>
+                <BatchCsvTab isDark={isDark} lang={lang} usdToThb={meta.usd_to_thb} />
+              </div>
             )}
-            {activeTab === "insights" && (
-              <ModelInsightsTab meta={meta} isDark={isDark} lang={lang} />
+            {visitedTabs.has("insights") && (
+              <div className={activeTab === "insights" ? "" : "hidden"}>
+                <ModelInsightsTab meta={meta} isDark={isDark} lang={lang} />
+              </div>
             )}
           </>
         )}

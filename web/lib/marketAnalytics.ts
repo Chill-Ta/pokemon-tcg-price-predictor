@@ -621,7 +621,7 @@ const CGC_UPCHARGE_BRACKETS = [
  * `model/thai_market/grading_roi.py` with market-calibrated grade premiums.
  */
 export function computeGradingRoiOptions(params: {
-  market: "jp" | "en";
+  market: "th" | "jp" | "en";
   rawPriceThb: number;
   expectedReturn4wPct: number;
   gem10ProbPct: number;
@@ -648,15 +648,15 @@ export function computeGradingRoiOptions(params: {
   const psa10Base =
     psa10ThbOverride && psa10ThbOverride > rawThb
       ? psa10ThbOverride
-      : rawThb * (market === "en" ? 2.75 : 2.6);
+      : rawThb * (market === "en" ? 2.75 : market === "jp" ? 2.6 : 2.35);
   const psa9Base =
     psa9ThbOverride && psa9ThbOverride > 0
       ? psa9ThbOverride
-      : rawThb * (market === "en" ? 1.35 : 1.3);
+      : rawThb * (market === "en" ? 1.35 : market === "jp" ? 1.3 : 1.25);
   const psa8Base = rawThb * 0.85;
 
-  const cgc10Ratio = market === "jp" ? 0.85 : 0.82;
-  const cgc9Ratio = market === "jp" ? 0.86 : 0.88;
+  const cgc10Ratio = market === "jp" ? 0.85 : market === "en" ? 0.82 : 0.8;
+  const cgc9Ratio = market === "jp" ? 0.86 : market === "en" ? 0.88 : 0.85;
 
   const ret4wLog = Math.log(Math.max(0.5, 1 + expectedReturn4wPct / 100));
 

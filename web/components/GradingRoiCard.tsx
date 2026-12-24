@@ -7,7 +7,7 @@ import { tr, type UiLang } from "@/lib/i18n";
 import { computeGradingRoiOptions } from "@/lib/marketAnalytics";
 
 interface Props {
-  market: "jp" | "en";
+  market: "th" | "jp" | "en";
   rawPriceThb: number;
   expectedReturn4wPct: number;
   psa9ThbOverride?: number;
@@ -33,23 +33,32 @@ export default function GradingRoiCard({
 }: Props) {
   // Realistic Gem-10 presets calibrated per market print quality
   const presets =
-    market === "jp"
+    market === "th"
       ? {
-          clean: 70,
-          tough: 48,
-          cleanLabelEn: "Clean NM (~70% Gem 10)",
-          cleanLabelTh: "การ์ดญี่ปุ่นสวยคม (~70% ได้ 10)",
-          toughLabelEn: "Tough / Older (~48% Gem 10)",
-          toughLabelTh: "การ์ดเกรดยาก / รุ่นเก่า (~48% ได้ 10)",
+          clean: 50,
+          tough: 34,
+          cleanLabelEn: "Clean NM (~50% Gem 10)",
+          cleanLabelTh: "การ์ดสวยคม (~50% ได้ 10)",
+          toughLabelEn: "Tough to Grade (~34% Gem 10)",
+          toughLabelTh: "การ์ดเกรดยาก (~34% ได้ 10)",
         }
-      : {
-          clean: 45,
-          tough: 28,
-          cleanLabelEn: "Clean NM (~45% Gem 10)",
-          cleanLabelTh: "การ์ดอังกฤษสวยคม (~45% ได้ 10)",
-          toughLabelEn: "Tough / Vintage (~28% Gem 10)",
-          toughLabelTh: "การ์ดเกรดยาก / วินเทจ (~28% ได้ 10)",
-        };
+      : market === "jp"
+        ? {
+            clean: 70,
+            tough: 48,
+            cleanLabelEn: "Clean NM (~70% Gem 10)",
+            cleanLabelTh: "การ์ดญี่ปุ่นสวยคม (~70% ได้ 10)",
+            toughLabelEn: "Tough / Older (~48% Gem 10)",
+            toughLabelTh: "การ์ดเกรดยาก / รุ่นเก่า (~48% ได้ 10)",
+          }
+        : {
+            clean: 45,
+            tough: 28,
+            cleanLabelEn: "Clean NM (~45% Gem 10)",
+            cleanLabelTh: "การ์ดอังกฤษสวยคม (~45% ได้ 10)",
+            toughLabelEn: "Tough / Vintage (~28% Gem 10)",
+            toughLabelTh: "การ์ดเกรดยาก / วินเทจ (~28% ได้ 10)",
+          };
 
   const [gem10Prob, setGem10Prob] = useState<number>(presets.clean);
 

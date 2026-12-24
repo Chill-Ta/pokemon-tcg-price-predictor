@@ -1,7 +1,8 @@
 """
-FastAPI Backend for Pokémon TCG Multi-Horizon Price Forecaster (1W–5Y) & Portfolio Valuation Engine.
-Serves 5 LightGBM Quant models (joblib) + searchable 1,200-card catalog with 52-week
-TCGplayer price history, multi-horizon forecasting up to 5 years, and dual USD ($) + THB (฿) conversion.
+FastAPI Backend for Pokémon TCG Multi-Horizon Price Forecaster (1D–5Y) & Portfolio Engine.
+Serves LightGBM / Hybrid Quantile models + searchable 15,000-card multi-market catalogs
+(5,000 Thai + 5,000 Japanese + 5,000 English) with historical price series, multi-horizon
+forecasting up to 5 years, Thailand grading ROI, and dual USD ($) + THB (฿) conversion.
 """
 
 import io
@@ -19,6 +20,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -37,10 +39,12 @@ if str(BASE_DIR) not in sys.path:
 if str(REPO_DIR) not in sys.path:
     sys.path.insert(0, str(REPO_DIR))
 
+from model.thai_market.grading_roi import ThaiGradingConfig, compare_grading_options_table
+
 app = FastAPI(
     title="Pokémon TCG Price Forecaster API (Up to 5 Years)",
-    description="Quant LightGBM Time-Series & Multi-Horizon Forecast API for Pokémon TCG (1 week to 5 years, P10/P90 risk bands, Bullish signal & Cold-Start Fair Value) in USD & THB.",
-    version="1.1.0-pokemon-tcg",
+    description="Quant LightGBM Time-Series & Multi-Horizon Forecast API for Pokémon TCG (1 day to 5 years, P10/P90 risk bands, Bullish signal & Fair Value) in USD & THB.",
+    version="2.0.0-pokemon-tcg",
 )
 
 cors_origins = os.getenv("CORS_ORIGINS", "*").split(",")
@@ -51,6 +55,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 with open(ARTIFACTS_DIR / "metadata.json", "r", encoding="utf-8") as f:
     META: Dict[str, Any] = json.load(f)
@@ -61,6 +66,11 @@ with open(ARTIFACTS_DIR / "cards_catalog.json", "r", encoding="utf-8") as f:
 CATALOG_BY_ID: Dict[str, Dict[str, Any]] = {c["card_variant_id"]: c for c in CATALOG}
 CATALOG_BY_CARD_ID: Dict[str, Dict[str, Any]] = {}
 CATALOG_BY_NAME: Dict[str, Dict[str, Any]] = {}
+EN_SET_CODES: Dict[str, str] = {}
+EN_SEARCH_INDEX: List[Tuple[str, str, str, Dict[str, Any]]] = []
+_en_sets_acc: set[str] = set()
+_en_rars_acc: set[str] = set()
+
 for _c in CATALOG:
     _cid_low = str(_c.get("card_id", "")).strip().lower()
     if _cid_low and _cid_low not in CATALOG_BY_CARD_ID:
@@ -68,6 +78,25 @@ for _c in CATALOG:
     _nm_low = re.sub(r"[^a-z0-9]+", " ", str(_c.get("name", "")).lower()).strip()
     if _nm_low and _nm_low not in CATALOG_BY_NAME:
         CATALOG_BY_NAME[_nm_low] = _c
+
+    _col = str(_c.get("collection") or "")
+    _rar = str(_c.get("rarity") or "")
+    if _col:
+        _en_sets_acc.add(_col)
+        if _col not in EN_SET_CODES:
+            _cid_raw = str(_c.get("card_id") or "")
+            _pfx = _cid_raw.split("-")[0] if "-" in _cid_raw else _cid_raw
+            if _pfx:
+                EN_SET_CODES[_col] = _pfx.upper()
+    if _rar:
+        _en_rars_acc.add(_rar)
+
+    _hay = f"{_c.get('name', '')} {_col} {_c.get('series', '')} {_rar} {_c.get('card_id', '')}".lower()
+    EN_SEARCH_INDEX.append((_col.lower(), _rar.lower(), _hay, _c))
+
+EN_SETS: List[str] = sorted(_en_sets_acc)
+EN_RARITIES: List[str] = sorted(_en_rars_acc)
+
 MODELS = joblib.load(ARTIFACTS_DIR / "model_bundle.joblib")
 USD_TO_THB: float = float(META.get("usd_to_thb", 34.5))
 MAX_HORIZON_WEEKS: int = 260  # 5 years
@@ -77,28 +106,69 @@ TCGCSV_DATA: Dict[str, Any] = {}
 PRICECHARTING_DATA: Dict[str, Any] = {}
 THAI_CATALOG: List[Dict[str, Any]] = []
 THAI_BY_ID: Dict[str, Dict[str, Any]] = {}
+THAI_SETS: List[str] = []
+THAI_RARITIES: List[str] = []
+THAI_SEARCH_INDEX: List[Tuple[str, str, str, Dict[str, Any]]] = []
 JP_CATALOG: List[Dict[str, Any]] = []
 JP_BY_ID: Dict[int, Dict[str, Any]] = {}
+JP_SETS: List[str] = []
+JP_RARITIES: List[str] = []
+JP_SEARCH_INDEX: List[Tuple[str, str, str, Dict[str, Any]]] = []
 
 
 def _load_multi_market_catalogs() -> None:
-    global THAI_CATALOG, THAI_BY_ID, JP_CATALOG, JP_BY_ID
+    global THAI_CATALOG, THAI_BY_ID, THAI_SETS, THAI_RARITIES, THAI_SEARCH_INDEX
+    global JP_CATALOG, JP_BY_ID, JP_SETS, JP_RARITIES, JP_SEARCH_INDEX
     th_path = ARTIFACTS_DIR / "thai_cards_catalog.json"
     if th_path.exists():
         try:
             with open(th_path, "r", encoding="utf-8") as f:
                 THAI_CATALOG = json.load(f)
             THAI_BY_ID = {str(c["card_uid"]): c for c in THAI_CATALOG}
+            th_sets: set[str] = set()
+            th_rars: set[str] = set()
+            th_idx: List[Tuple[str, str, str, Dict[str, Any]]] = []
+            for c in THAI_CATALOG:
+                sc = str(c.get("set_code", ""))
+                rar = str(c.get("rarity", ""))
+                if sc:
+                    th_sets.add(sc)
+                if rar:
+                    th_rars.add(rar)
+                hay = f"{c.get('name_th','')} {c.get('name_en','')} {sc} {c.get('set_name_th','')} {c.get('card_number','')} {rar}".lower()
+                summary = {k: v for k, v in c.items() if k != "history"}
+                th_idx.append((sc.lower(), rar.lower(), hay, summary))
+            THAI_SETS = sorted(th_sets)
+            THAI_RARITIES = sorted(th_rars)
+            THAI_SEARCH_INDEX = th_idx
         except Exception:
-            THAI_CATALOG, THAI_BY_ID = [], {}
+            THAI_CATALOG, THAI_BY_ID, THAI_SETS, THAI_RARITIES, THAI_SEARCH_INDEX = [], {}, [], [], []
     jp_path = ARTIFACTS_DIR / "jp_cards_catalog.json"
     if jp_path.exists():
         try:
             with open(jp_path, "r", encoding="utf-8") as f:
                 JP_CATALOG = json.load(f)
             JP_BY_ID = {int(c["product_id"]): c for c in JP_CATALOG}
+            jp_sets: set[str] = set()
+            jp_rars: set[str] = set()
+            jp_idx: List[Tuple[str, str, str, Dict[str, Any]]] = []
+            for c in JP_CATALOG:
+                sc = str(c.get("jp_set_code", ""))
+                rar = str(c.get("rarity", ""))
+                if sc:
+                    jp_sets.add(sc)
+                if rar:
+                    jp_rars.add(rar)
+                hay = f"{c.get('name_en','')} {sc} {c.get('card_number','')} {rar}".lower()
+                summary = {k: v for k, v in c.items() if k != "history"}
+                if not summary.get("image_url"):
+                    summary["image_url"] = f"https://tcgplayer-cdn.tcgplayer.com/product/{summary['product_id']}_in_400x400.jpg"
+                jp_idx.append((sc.lower(), rar.lower(), hay, summary))
+            JP_SETS = sorted(jp_sets)
+            JP_RARITIES = sorted(jp_rars)
+            JP_SEARCH_INDEX = jp_idx
         except Exception:
-            JP_CATALOG, JP_BY_ID = [], {}
+            JP_CATALOG, JP_BY_ID, JP_SETS, JP_RARITIES, JP_SEARCH_INDEX = [], {}, [], [], []
 
 
 _load_multi_market_catalogs()
@@ -530,34 +600,16 @@ def search_cards(
     rar_f = rarity.strip().lower()
 
     matched = []
-    for c in CATALOG:
-        if set_f and c["collection"].lower() != set_f:
+    for col_low, rar_low, hay, c in EN_SEARCH_INDEX:
+        if set_f and col_low != set_f:
             continue
-        if rar_f and c["rarity"].lower() != rar_f:
+        if rar_f and rar_low != rar_f:
             continue
-        if query:
-            if not (
-                query in c["name"].lower()
-                or query in c["collection"].lower()
-                or query in c["series"].lower()
-                or query in c["rarity"].lower()
-                or query in c["card_id"].lower()
-            ):
-                continue
-        matched.append({k: v for k, v in c.items() if k != "history"})
+        if query and query not in hay:
+            continue
+        matched.append(c)
         if len(matched) >= limit:
             break
-
-    sets_avail = sorted({str(c["collection"]) for c in CATALOG if c.get("collection")})
-    set_codes_map: Dict[str, str] = {}
-    for c in CATALOG:
-        col = str(c.get("collection") or "")
-        if col and col not in set_codes_map:
-            cid = str(c.get("card_id") or "")
-            prefix = cid.split("-")[0] if "-" in cid else cid
-            if prefix:
-                set_codes_map[col] = prefix.upper()
-    rarities_avail = sorted({str(c["rarity"]) for c in CATALOG if c.get("rarity")})
 
     items = []
     for c in matched:
@@ -588,9 +640,9 @@ def search_cards(
         "cards": items,
         "total": len(items),
         "total_catalog": len(CATALOG),
-        "sets": sets_avail,
-        "set_codes": set_codes_map,
-        "rarities": rarities_avail,
+        "sets": EN_SETS,
+        "set_codes": EN_SET_CODES,
+        "rarities": EN_RARITIES,
         "usd_to_thb": USD_TO_THB,
         "tcgcsv_synced_at": TCGCSV_DATA.get("syncedAt"),
     }
@@ -1330,8 +1382,6 @@ def _compute_grading_roi_options(
     gem10_prob: float = 0.50,
     customs_prob: float = 0.15,
 ) -> List[Dict[str, Any]]:
-    from model.thai_market.grading_roi import ThaiGradingConfig, compare_grading_options_table
-
     p9 = max(0.05, min(0.85, (1.0 - gem10_prob) * 0.78))
     p8 = max(0.0, 1.0 - gem10_prob - p9)
     cfg = ThaiGradingConfig(
@@ -1379,26 +1429,22 @@ def search_thai_cards(
     rar_f = rarity.strip().lower()
 
     matched = []
-    for c in THAI_CATALOG:
-        if sc_f and str(c.get("set_code", "")).lower() != sc_f:
+    for sc_low, rar_low, hay, summary in THAI_SEARCH_INDEX:
+        if sc_f and sc_low != sc_f:
             continue
-        if rar_f and str(c.get("rarity", "")).lower() != rar_f:
+        if rar_f and rar_low != rar_f:
             continue
-        if query:
-            hay = f"{c.get('name_th','')} {c.get('name_en','')} {c.get('set_code','')} {c.get('set_name_th','')} {c.get('card_number','')} {c.get('rarity','')}".lower()
-            if query not in hay:
-                continue
-        matched.append({k: v for k, v in c.items() if k != "history"})
+        if query and query not in hay:
+            continue
+        matched.append(summary)
         if len(matched) >= limit:
             break
 
-    sets_avail = sorted({str(c["set_code"]) for c in THAI_CATALOG})
-    rarities_avail = sorted({str(c["rarity"]) for c in THAI_CATALOG})
     return {
         "cards": matched,
         "total_catalog": len(THAI_CATALOG),
-        "sets": sets_avail,
-        "rarities": rarities_avail,
+        "sets": THAI_SETS,
+        "rarities": THAI_RARITIES,
     }
 
 
@@ -1457,30 +1503,22 @@ def search_jp_cards(
     rar_f = rarity.strip().lower()
 
     matched = []
-    for c in JP_CATALOG:
-        if sc_f and str(c.get("jp_set_code", "")).lower() != sc_f:
+    for sc_low, rar_low, hay, summary in JP_SEARCH_INDEX:
+        if sc_f and sc_low != sc_f:
             continue
-        if rar_f and str(c.get("rarity", "")).lower() != rar_f:
+        if rar_f and rar_low != rar_f:
             continue
-        if query:
-            hay = f"{c.get('name_en','')} {c.get('jp_set_code','')} {c.get('card_number','')} {c.get('rarity','')}".lower()
-            if query not in hay:
-                continue
-        # Return summary without full 68-week history array for fast list view
-        item = {k: v for k, v in c.items() if k != "history"}
-        if not item.get("image_url"):
-            item["image_url"] = f"https://tcgplayer-cdn.tcgplayer.com/product/{item['product_id']}_in_400x400.jpg"
-        matched.append(item)
+        if query and query not in hay:
+            continue
+        matched.append(summary)
         if len(matched) >= limit:
             break
 
-    sets_avail = sorted({str(c["jp_set_code"]) for c in JP_CATALOG})
-    rarities_avail = sorted({str(c["rarity"]) for c in JP_CATALOG})
     return {
         "cards": matched,
         "total_catalog": len(JP_CATALOG),
-        "sets": sets_avail,
-        "rarities": rarities_avail,
+        "sets": JP_SETS,
+        "rarities": JP_RARITIES,
     }
 
 

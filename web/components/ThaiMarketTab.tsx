@@ -16,9 +16,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  Award,
-  CalendarClock,
-  CheckCircle2,
   Loader2,
   Search,
   ShieldCheck,
@@ -26,11 +23,12 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ZoomableCardImage } from "@/components/CardZoomModal";
+import GradingRoiCard from "@/components/GradingRoiCard";
+import MarketControlBar from "@/components/MarketControlBar";
 import { fetchThaiCardDetail, fmtThb, fmtUsd, searchThaiCards } from "@/lib/apiClient";
 import {
   formatDriverLabel,
   formatHorizon,
-  formatHorizonPresetLabel,
   formatScenarioAxisLabel,
   formatSignal,
   tr,
@@ -42,7 +40,6 @@ import {
   computeGradeSummary,
   formatStepLabel,
   getGradeMultiplier,
-  HORIZON_PRESETS,
   ONE_DAY_WEEKS,
   scaleForecastToHorizon,
 } from "@/lib/marketAnalytics";
@@ -54,12 +51,6 @@ interface Props {
   usdToThb?: number;
   lang?: UiLang;
 }
-
-const PLATFORM_EN: Record<string, string> = {
-  facebook_local: "Facebook / Local Meetup",
-  shopee_lazada: "Shopee / Lazada",
-  ebay_intl: "eBay International",
-};
 
 function signalStyle(sig?: string) {
   if (sig === "Bullish") return "bg-emerald-100 text-emerald-800 border-emerald-200";
@@ -91,7 +82,6 @@ export default function ThaiMarketTab({
   const [totalCatalog, setTotalCatalog] = useState(0);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [detail, setDetail] = useState<ThaiCardDetailResponse | null>(null);
-  const [gem10Prob, setGem10Prob] = useState<number>(50);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -106,50 +96,50 @@ export default function ThaiMarketTab({
   };
 
   useEffect(() => {
-    let cancelled = false;
+    const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       setLoadingList(true);
       try {
-        const res = await searchThaiCards(submittedQuery, setCode, rarity, 24);
-        if (!cancelled) {
+        const res = await searchThaiCards(submittedQuery, setCode, rarity, 24, ctrl.signal);
+        if (!ctrl.signal.aborted) {
           setCards(res.cards);
           setTotalCatalog(res.total_catalog);
-          if (sets.length === 0) setSets(res.sets);
-          if (rarities.length === 0) setRarities(res.rarities);
-          if (res.cards.length > 0 && !selectedUid) {
-            setSelectedUid(res.cards[0].card_uid);
+          setSets((prev) => (prev.length === 0 ? res.sets : prev));
+          setRarities((prev) => (prev.length === 0 ? res.rarities : prev));
+          if (res.cards.length > 0) {
+            setSelectedUid((prev) => prev ?? res.cards[0].card_uid);
           }
         }
       } catch {
-        // ignore transient errors
+        // ignore abort or transient errors
       } finally {
-        if (!cancelled) setLoadingList(false);
+        if (!ctrl.signal.aborted) setLoadingList(false);
       }
-    }, 150);
+    }, 120);
     return () => {
-      cancelled = true;
+      ctrl.abort();
       clearTimeout(timer);
     };
-  }, [submittedQuery, setCode, rarity, selectedUid, sets.length, rarities.length]);
+  }, [submittedQuery, setCode, rarity]);
 
   useEffect(() => {
     if (!selectedUid) return;
-    let cancelled = false;
+    const ctrl = new AbortController();
     (async () => {
       setLoadingDetail(true);
       try {
-        const res = await fetchThaiCardDetail(selectedUid, gem10Prob);
-        if (!cancelled) setDetail(res);
+        const res = await fetchThaiCardDetail(selectedUid, 50, ctrl.signal);
+        if (!ctrl.signal.aborted) setDetail(res);
       } catch {
-        // ignore
+        // ignore abort or transient errors
       } finally {
-        if (!cancelled) setLoadingDetail(false);
+        if (!ctrl.signal.aborted) setLoadingDetail(false);
       }
     })();
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
-  }, [selectedUid, gem10Prob]);
+  }, [selectedUid]);
 
   const selectedCard = detail?.card;
 
@@ -268,148 +258,40 @@ export default function ThaiMarketTab({
     }));
   }, [selectedCard, lang]);
 
-  const formatPlatform = (key: string, fallbackTh: string) =>
-    lang === "th" ? fallbackTh : PLATFORM_EN[key] || fallbackTh;
-
   return (
     <div className="space-y-5">
-      {/* Top Control Bar */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
-              <Search className="h-3.5 w-3.5" />
-              {tr(
-                lang,
-                `Search Thai Catalog (${totalCatalog.toLocaleString()} cards)`,
-                `ค้นหาการ์ดภาษาไทย (${totalCatalog.toLocaleString()} ใบ)`
-              )}
-            </span>
-            <select
-              value={setCode}
-              onChange={(e) => {
-                setSetCode(e.target.value);
-                setSelectedUid(null);
-              }}
-              className="w-52 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:bg-white focus:outline-none"
-            >
-              <option value="">{tr(lang, "All Sets", "ทุกชุดการ์ด")}</option>
-              {sets.map((s) => (
-                <option key={s} value={s}>
-                  {formatThaiSetName(s, lang)}
-                </option>
-              ))}
-            </select>
-            <select
-              value={rarity}
-              onChange={(e) => {
-                setRarity(e.target.value);
-                setSelectedUid(null);
-              }}
-              className="w-40 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:bg-white focus:outline-none"
-            >
-              <option value="">{tr(lang, "All Rarities", "ทุกระดับความหายาก")}</option>
-              {rarities.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="text-xs text-slate-500">
-            {tr(lang, "Reference FX Rate:", "อัตราแลกเปลี่ยนอ้างอิง:")}{" "}
-            <strong className="font-mono text-slate-800">
-              1 USD = ฿{usdToThb}
-            </strong>
-          </div>
-        </div>
-
-        {/* Forecast Horizon Picker */}
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <CalendarClock className="h-4 w-4 text-amber-600" />
-              {tr(lang, "Forecast Horizon:", "ระยะเวลาทำนายล่วงหน้า:")}
-            </span>
-            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              {HORIZON_PRESETS.map((preset) => (
-                <button
-                  key={preset.weeks}
-                  type="button"
-                  onClick={() => handleSelectHorizon(preset.weeks)}
-                  className={`rounded-lg px-2 py-1 transition ${
-                    Math.abs(horizonWeeks - preset.weeks) < 0.01
-                      ? "bg-amber-500 text-slate-950 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {formatHorizonPresetLabel(preset.weeks, lang)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-3">
-            <input
-              type="range"
-              min={0}
-              max={260}
-              step={1}
-              value={horizonWeeks < 1 ? 0 : Math.round(horizonWeeks)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                handleSelectHorizon(v === 0 ? ONE_DAY_WEEKS : v);
-              }}
-              aria-label={tr(lang, "Forecast horizon in weeks", "ระยะเวลาทำนายล่วงหน้า (สัปดาห์)")}
-              className="w-32 shrink-0 accent-amber-500 sm:w-40"
-            />
-            <span className="w-[116px] shrink-0 whitespace-nowrap rounded-lg bg-amber-50 px-2.5 py-1 text-center font-mono text-xs font-bold tabular-nums text-amber-900 ring-1 ring-amber-200">
-              {horizonText}
-            </span>
-          </div>
-        </div>
-
-        {/* Card Condition / Grade Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Award className="h-4 w-4 text-indigo-600" />
-              {tr(lang, "Card Condition / Grade:", "เกรดการ์ดที่ทำนาย:")}
-            </span>
-            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              {(
-                [
-                  ["raw", tr(lang, "Raw (Ungraded)", "การ์ดดิบ (ไม่เกรด)")],
-                  ["psa9", "PSA 9"],
-                  ["psa10", "PSA 10"],
-                ] as const
-              ).map(([gKey, gLabel]) => (
-                <button
-                  key={gKey}
-                  type="button"
-                  onClick={() => setGrade(gKey)}
-                  className={`rounded-lg px-3 py-1 transition ${
-                    grade === gKey
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {gLabel}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-            {tr(
-              lang,
-              "Thai Market Data: CardStreet + Japan Parity",
-              "ข้อมูลตลาดไทย: CardStreet + เทียบราคาญี่ปุ่น"
-            )}
-          </span>
-        </div>
-      </div>
+      <MarketControlBar
+        lang={lang}
+        catalogBadgeLabel={tr(
+          lang,
+          `Search Thai Catalog (${totalCatalog.toLocaleString()} cards)`,
+          `ค้นหาการ์ดภาษาไทย (${totalCatalog.toLocaleString()} ใบ)`
+        )}
+        selectedSet={setCode}
+        onChangeSet={(next) => {
+          setSetCode(next);
+          setSelectedUid(null);
+        }}
+        sets={sets}
+        formatSetLabel={(s) => formatThaiSetName(s, lang)}
+        selectedRarity={rarity}
+        onChangeRarity={(next) => {
+          setRarity(next);
+          setSelectedUid(null);
+        }}
+        rarities={rarities}
+        usdToThb={usdToThb}
+        horizonWeeks={horizonWeeks}
+        horizonText={horizonText}
+        onSelectHorizon={handleSelectHorizon}
+        grade={grade}
+        onChangeGrade={setGrade}
+        dataSourcePill={tr(
+          lang,
+          "Thai Market Data: CardStreet + Japan Parity",
+          "ข้อมูลตลาดไทย: CardStreet + เทียบราคาญี่ปุ่น"
+        )}
+      />
 
       {/* Main 12-Column Split */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1025,155 +907,14 @@ export default function ThaiMarketTab({
                 </div>
               )}
 
-              {/* Thai Grading ROI Calculator (PSA vs CGC) */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <Award className="h-4 w-4 text-amber-500" />
-                      {tr(
-                        lang,
-                        "Grading Profitability (PSA vs. CGC) — Full Thailand Cost Breakdown",
-                        "คำนวณความคุ้มค่าส่งเกรด (PSA vs. CGC) — รวมค่าใช้จ่ายจริงในไทย"
-                      )}
-                    </h4>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {tr(
-                        lang,
-                        "Includes Thai middleman grading fees, round-trip shipping & insurance, customs/VAT risk, and selling fees",
-                        "รวมค่าบริการตัวแทนส่งเกรด ค่าส่งไป-กลับและประกัน ความเสี่ยงภาษีนำเข้า และค่าธรรมเนียมแพลตฟอร์มขาย"
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setGem10Prob(50)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        gem10Prob === 50
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {tr(lang, "Clean NM (~50% Gem 10)", "การ์ดสวยคม (~50% ได้ 10)")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGem10Prob(34)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        gem10Prob === 34
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {tr(lang, "Tough to Grade (~34% Gem 10)", "การ์ดเกรดยาก (~34% ได้ 10)")}
-                    </button>
-                  </div>
-                </div>
-
-                {detail.bestGrading && (
-                  <div
-                    className={`mt-3 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-                      detail.bestGrading.is_worth_grading
-                        ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                        : "bg-rose-50 text-rose-800 ring-1 ring-rose-200"
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    {detail.bestGrading.is_worth_grading ? (
-                      lang === "th" ? (
-                        <span>
-                          <b>คุ้มค่าส่งเกรด:</b> ทางเลือกดีที่สุดคือ <b>{detail.bestGrading.company}</b> ขายผ่าน{" "}
-                          <b>{formatPlatform(detail.bestGrading.exit_platform, detail.bestGrading.exit_platform_th)}</b>{" "}
-                          คาดกำไรสุทธิ <b>+{fmtThb(detail.bestGrading.expected_profit_thb)}</b> (
-                          {detail.bestGrading.expected_roi_pct >= 0 ? "+" : ""}
-                          {detail.bestGrading.expected_roi_pct}%)
-                        </span>
-                      ) : (
-                        <span>
-                          <b>Worth Grading:</b> Best option is <b>{detail.bestGrading.company}</b> sold via{" "}
-                          <b>{formatPlatform(detail.bestGrading.exit_platform, detail.bestGrading.exit_platform_th)}</b> with
-                          estimated net profit of <b>+{fmtThb(detail.bestGrading.expected_profit_thb)}</b> (
-                          {detail.bestGrading.expected_roi_pct >= 0 ? "+" : ""}
-                          {detail.bestGrading.expected_roi_pct}%)
-                        </span>
-                      )
-                    ) : lang === "th" ? (
-                      <span>
-                        <b>เก็บเป็นการ์ดดิบคุ้มกว่า:</b> ค่าส่งเกรดและค่าขนส่งรวมสูงกว่าส่วนต่างราคาเกรดที่คาดว่าจะได้
-                      </span>
-                    ) : (
-                      <span>
-                        <b>Better Kept Raw:</b> Total grading and shipping costs outweigh the expected graded upside at this price point.
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2 pr-3 font-semibold">
-                          {tr(lang, "Grader / Sales Channel", "สถาบันเกรด / ช่องทางขาย")}
-                        </th>
-                        <th className="px-2 py-2 text-right font-semibold">
-                          {tr(lang, "Total Cost", "ต้นทุนรวม")}
-                        </th>
-                        <th className="px-2 py-2 text-right font-semibold">
-                          {tr(lang, "Net if Grade 10", "รับสุทธิถ้าได้ 10")}
-                        </th>
-                        <th className="px-2 py-2 text-right font-semibold">
-                          {tr(lang, "Est. Net Profit", "กำไรสุทธิที่คาด")}
-                        </th>
-                        <th className="px-2 py-2 text-right font-semibold">
-                          {tr(lang, "Min Gem-10 %", "โอกาสได้ 10 ขั้นต่ำ")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {detail.gradingOptions.map((opt) => (
-                        <tr key={`${opt.company}-${opt.exit_platform}`} className="hover:bg-slate-50">
-                          <td className="py-2.5 pr-3">
-                            <span className="font-bold text-slate-900">{opt.company}</span>
-                            <span className="ml-1.5 text-slate-600">
-                              {formatPlatform(opt.exit_platform, opt.exit_platform_th)}
-                            </span>
-                            <div className="text-[10px] text-slate-400">
-                              {lang === "th"
-                                ? `รอเกรด ~${opt.turnaround_weeks} สัปดาห์ • ค่าเกรด+ขนส่ง ${fmtThb(opt.grading_overhead_thb)}`
-                                : `~${opt.turnaround_weeks}w turnaround • Fees & shipping ${fmtThb(opt.grading_overhead_thb)}`}
-                            </div>
-                          </td>
-                          <td className="px-2 py-2.5 text-right font-medium text-slate-700">
-                            {fmtThb(opt.total_cost_thb)}
-                          </td>
-                          <td className="px-2 py-2.5 text-right font-semibold text-slate-800">
-                            {fmtThb(opt.grade10_net_thb)}
-                          </td>
-                          <td
-                            className={`px-2 py-2.5 text-right font-bold ${
-                              opt.expected_profit_thb >= 0 ? "text-emerald-600" : "text-rose-600"
-                            }`}
-                          >
-                            {opt.expected_profit_thb >= 0 ? "+" : ""}
-                            {fmtThb(opt.expected_profit_thb)}
-                            <div className="text-[10px] font-normal text-slate-400">
-                              ({opt.expected_roi_pct >= 0 ? "+" : ""}
-                              {opt.expected_roi_pct}%)
-                            </div>
-                          </td>
-                          <td className="px-2 py-2.5 text-right font-semibold text-slate-700">
-                            {opt.breakeven_gem10_pct >= 100
-                              ? tr(lang, "Not worth", "ไม่คุ้ม")
-                              : `${opt.breakeven_gem10_pct}%`}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              {/* Thai Grading ROI Calculator (PSA vs CGC) — Instant Local Calculation */}
+              <GradingRoiCard
+                market="th"
+                rawPriceThb={selectedCard.price_thb}
+                expectedReturn4wPct={selectedCard.expected_return_4w_pct}
+                usdToThb={usdToThb}
+                lang={lang}
+              />
             </>
           )}
         </div>

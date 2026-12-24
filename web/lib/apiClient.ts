@@ -1,17 +1,13 @@
 import type {
-  CardForecastMetrics,
   CardGrade,
   CatalogCardForecastResponse,
   CatalogCardSummary,
-  CustomCardInput,
   DataSourcesStatus,
   GradingRoiOption,
   JpCardDetailResponse,
   JpCardItem,
   MonteCarloResponse,
   PokemonMetadata,
-  PortfolioBatchReport,
-  PortfolioRowPrediction,
   ThaiCardDetailResponse,
   ThaiCardItem,
 } from "./types";
@@ -19,6 +15,32 @@ import type {
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
+
+// Bounded in-memory LRU cache for read-only detail/forecast responses
+const RESPONSE_CACHE_MAX = 150;
+const responseCache = new Map<string, unknown>();
+
+function getCached<T>(key: string): T | undefined {
+  if (!responseCache.has(key)) return undefined;
+  const val = responseCache.get(key) as T;
+  // Refresh LRU order
+  responseCache.delete(key);
+  responseCache.set(key, val);
+  return val;
+}
+
+function setCached<T>(key: string, val: T): void {
+  if (responseCache.has(key)) responseCache.delete(key);
+  responseCache.set(key, val);
+  if (responseCache.size > RESPONSE_CACHE_MAX) {
+    const oldest = responseCache.keys().next().value;
+    if (oldest !== undefined) responseCache.delete(oldest);
+  }
+}
+
+export function clearApiCache(): void {
+  responseCache.clear();
+}
 
 export function fmtUsd(v: number): string {
   return `$${v.toLocaleString("en-US", {
@@ -43,7 +65,8 @@ export async function searchCatalogCards(
   q: string,
   limit = 20,
   setName = "",
-  rarity = ""
+  rarity = "",
+  signal?: AbortSignal
 ): Promise<{
   cards: CatalogCardSummary[];
   total: number;
@@ -61,6 +84,7 @@ export async function searchCatalogCards(
   });
   const res = await fetch(`${API_BASE_URL}/api/cards?${params.toString()}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(`Failed to search English cards (${res.status})`);
   return res.json();
@@ -86,6 +110,7 @@ export async function syncTcgcsvPrices(): Promise<{
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to sync prices from TCGCSV (${res.status})`);
   }
+  clearApiCache();
   return res.json();
 }
 
@@ -107,32 +132,45 @@ export async function uploadPriceChartingCsv(file: File): Promise<{
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to import PriceCharting file (${res.status})`);
   }
+  clearApiCache();
   return res.json();
 }
 
 export async function fetchCardForecast(
   cardVariantId: string,
   horizonWeeks = 52,
-  grade: CardGrade = "raw"
+  grade: CardGrade = "raw",
+  signal?: AbortSignal
 ): Promise<CatalogCardForecastResponse> {
+  const cacheKey = `en:fc:${cardVariantId}:${horizonWeeks}:${grade}`;
+  const cached = getCached<CatalogCardForecastResponse>(cacheKey);
+  if (cached) return cached;
+
   const params = new URLSearchParams({
     horizon_weeks: String(horizonWeeks),
     grade,
   });
   const res = await fetch(
     `${API_BASE_URL}/api/cards/${encodeURIComponent(cardVariantId)}/forecast?${params.toString()}`,
-    { cache: "no-store" }
+    { cache: "no-store", signal }
   );
   if (!res.ok) throw new Error(`Failed to load card forecast (${res.status})`);
-  return res.json();
+  const data: CatalogCardForecastResponse = await res.json();
+  setCached(cacheKey, data);
+  return data;
 }
 
 export async function fetchCardMonteCarlo(
   cardVariantId: string,
   years: number,
   scenario: "bear" | "base" | "bull",
-  grade: CardGrade = "raw"
+  grade: CardGrade = "raw",
+  signal?: AbortSignal
 ): Promise<MonteCarloResponse> {
+  const cacheKey = `en:mc:${cardVariantId}:${years}:${scenario}:${grade}`;
+  const cached = getCached<MonteCarloResponse>(cacheKey);
+  if (cached) return cached;
+
   const params = new URLSearchParams({
     years: String(years),
     scenario,
@@ -140,53 +178,20 @@ export async function fetchCardMonteCarlo(
   });
   const res = await fetch(
     `${API_BASE_URL}/api/cards/${encodeURIComponent(cardVariantId)}/montecarlo?${params.toString()}`,
-    { cache: "no-store" }
+    { cache: "no-store", signal }
   );
   if (!res.ok) throw new Error(`Failed to run long-term scenario simulation (${res.status})`);
-  return res.json();
-}
-
-export async function predictCustomCard(
-  input: CustomCardInput
-): Promise<CardForecastMetrics> {
-  const res = await fetch(`${API_BASE_URL}/api/predict-card`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Failed to run custom card prediction (${res.status})`);
-  }
-  return res.json();
-}
-
-export async function predictPortfolioCsv(
-  file: File,
-  horizonWeeks = 52
-): Promise<{
-  predictions: PortfolioRowPrediction[];
-  report: PortfolioBatchReport;
-}> {
-  const fd = new FormData();
-  fd.append("file", file);
-  const params = new URLSearchParams({ horizon_weeks: String(horizonWeeks) });
-  const res = await fetch(`${API_BASE_URL}/api/predict-csv?${params.toString()}`, {
-    method: "POST",
-    body: fd,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Failed to evaluate portfolio CSV (${res.status})`);
-  }
-  return res.json();
+  const data: MonteCarloResponse = await res.json();
+  setCached(cacheKey, data);
+  return data;
 }
 
 export async function searchThaiCards(
   q: string,
   setCode = "",
   rarity = "",
-  limit = 24
+  limit = 24,
+  signal?: AbortSignal
 ): Promise<{
   cards: ThaiCardItem[];
   total_catalog: number;
@@ -196,6 +201,7 @@ export async function searchThaiCards(
   const params = new URLSearchParams({ q, set_code: setCode, rarity, limit: String(limit) });
   const res = await fetch(`${API_BASE_URL}/api/thai/cards?${params.toString()}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(`Failed to search Thai cards (${res.status})`);
   return res.json();
@@ -203,15 +209,22 @@ export async function searchThaiCards(
 
 export async function fetchThaiCardDetail(
   cardUid: string,
-  gem10ProbPct = 50
+  gem10ProbPct = 50,
+  signal?: AbortSignal
 ): Promise<ThaiCardDetailResponse> {
+  const cacheKey = `th:detail:${cardUid}:${gem10ProbPct}`;
+  const cached = getCached<ThaiCardDetailResponse>(cacheKey);
+  if (cached) return cached;
+
   const params = new URLSearchParams({ gem10_prob_pct: String(gem10ProbPct) });
   const res = await fetch(
     `${API_BASE_URL}/api/thai/cards/${encodeURIComponent(cardUid)}?${params.toString()}`,
-    { cache: "no-store" }
+    { cache: "no-store", signal }
   );
   if (!res.ok) throw new Error(`Failed to load Thai card details (${res.status})`);
-  return res.json();
+  const data: ThaiCardDetailResponse = await res.json();
+  setCached(cacheKey, data);
+  return data;
 }
 
 export async function calculateThaiGradingRoi(payload: {
@@ -233,7 +246,8 @@ export async function searchJpCards(
   q: string,
   setCode = "",
   rarity = "",
-  limit = 24
+  limit = 24,
+  signal?: AbortSignal
 ): Promise<{
   cards: JpCardItem[];
   total_catalog: number;
@@ -243,15 +257,26 @@ export async function searchJpCards(
   const params = new URLSearchParams({ q, set_code: setCode, rarity, limit: String(limit) });
   const res = await fetch(`${API_BASE_URL}/api/jp/cards?${params.toString()}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(`Failed to search Japanese cards (${res.status})`);
   return res.json();
 }
 
-export async function fetchJpCardDetail(productId: number): Promise<JpCardDetailResponse> {
+export async function fetchJpCardDetail(
+  productId: number,
+  signal?: AbortSignal
+): Promise<JpCardDetailResponse> {
+  const cacheKey = `jp:detail:${productId}`;
+  const cached = getCached<JpCardDetailResponse>(cacheKey);
+  if (cached) return cached;
+
   const res = await fetch(`${API_BASE_URL}/api/jp/cards/${productId}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(`Failed to load Japanese card details (${res.status})`);
-  return res.json();
+  const data: JpCardDetailResponse = await res.json();
+  setCached(cacheKey, data);
+  return data;
 }

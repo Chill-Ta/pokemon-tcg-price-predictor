@@ -16,8 +16,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  Award,
-  CalendarClock,
   Loader2,
   Search,
   ShieldCheck,
@@ -26,6 +24,7 @@ import {
 } from "lucide-react";
 import { ZoomableCardImage } from "@/components/CardZoomModal";
 import GradingRoiCard from "@/components/GradingRoiCard";
+import MarketControlBar from "@/components/MarketControlBar";
 import {
   fetchCardForecast,
   fetchCardMonteCarlo,
@@ -36,14 +35,12 @@ import {
 import {
   formatDriverLabel,
   formatHorizon,
-  formatHorizonPresetLabel,
   formatScenarioAxisLabel,
   formatSignal,
   tr,
   type UiLang,
 } from "@/lib/i18n";
 import {
-  HORIZON_PRESETS,
   ONE_DAY_WEEKS,
   rebalanceChartSeriesHalfHalf,
 } from "@/lib/marketAnalytics";
@@ -77,7 +74,7 @@ export default function CardForecasterTab({
   const [sets, setSets] = useState<string[]>([]);
   const [setCodes, setSetCodes] = useState<Record<string, string>>({});
   const [rarities, setRarities] = useState<string[]>([]);
-  const [totalCatalog, setTotalCatalog] = useState<number>(1200);
+  const [totalCatalog, setTotalCatalog] = useState<number>(5000);
   const [chartCurrency, setChartCurrency] = useState<"THB" | "USD">("THB");
   const [horizonWeeks, setHorizonWeeks] = useState<number>(52);
   const [grade, setGrade] = useState<CardGrade>("raw");
@@ -104,44 +101,48 @@ export default function CardForecasterTab({
   };
 
   useEffect(() => {
-    let cancelled = false;
+    const ctrl = new AbortController();
     const t = setTimeout(async () => {
       setLoadingList(true);
       try {
-        const res = await searchCatalogCards(submittedQuery, 24, setName, rarity);
-        if (!cancelled) {
+        const res = await searchCatalogCards(submittedQuery, 24, setName, rarity, ctrl.signal);
+        if (!ctrl.signal.aborted) {
           setCards(res.cards);
           if (typeof res.total_catalog === "number") setTotalCatalog(res.total_catalog);
-          if (sets.length === 0 && res.sets && res.sets.length > 0) setSets(res.sets);
-          if (res.set_codes && Object.keys(setCodes).length === 0) setSetCodes(res.set_codes);
-          if (rarities.length === 0 && res.rarities && res.rarities.length > 0) {
-            setRarities(res.rarities);
+          if (res.sets && res.sets.length > 0) {
+            setSets((prev) => (prev.length === 0 ? res.sets! : prev));
           }
-          if (!selectedId && res.cards.length > 0) {
-            setSelectedId(res.cards[0].card_variant_id);
+          if (res.set_codes) {
+            setSetCodes((prev) => (Object.keys(prev).length === 0 ? res.set_codes! : prev));
+          }
+          if (res.rarities && res.rarities.length > 0) {
+            setRarities((prev) => (prev.length === 0 ? res.rarities! : prev));
+          }
+          if (res.cards.length > 0) {
+            setSelectedId((prev) => prev ?? res.cards[0].card_variant_id);
           }
         }
-      } catch (e) {
-        console.error(e);
+      } catch {
+        // ignore abort or transient errors
       } finally {
-        if (!cancelled) setLoadingList(false);
+        if (!ctrl.signal.aborted) setLoadingList(false);
       }
-    }, 150);
+    }, 120);
     return () => {
-      cancelled = true;
+      ctrl.abort();
       clearTimeout(t);
     };
-  }, [submittedQuery, setName, rarity, selectedId, sets.length, rarities.length, setCodes]);
+  }, [submittedQuery, setName, rarity]);
 
   useEffect(() => {
     if (!selectedId) return;
-    let cancelled = false;
+    const ctrl = new AbortController();
     setLoadingCard(true);
     const t = setTimeout(async () => {
       try {
         const apiWeeks = horizonWeeks < 1 ? 1 : Math.round(horizonWeeks);
-        const data = await fetchCardForecast(selectedId, apiWeeks, grade);
-        if (!cancelled) {
+        const data = await fetchCardForecast(selectedId, apiWeeks, grade, ctrl.signal);
+        if (!ctrl.signal.aborted) {
           if (horizonWeeks < 0.5) {
             const f = data.forecast;
             const curUsd = f.currentPriceUsd;
@@ -171,34 +172,34 @@ export default function CardForecasterTab({
             setCatalogResp(data);
           }
         }
-      } catch (e) {
-        console.error(e);
+      } catch {
+        // ignore abort or transient errors
       } finally {
-        if (!cancelled) setLoadingCard(false);
+        if (!ctrl.signal.aborted) setLoadingCard(false);
       }
-    }, 80);
+    }, 60);
     return () => {
-      cancelled = true;
+      ctrl.abort();
       clearTimeout(t);
     };
   }, [selectedId, horizonWeeks, grade]);
 
   useEffect(() => {
     if (!selectedId) return;
-    let cancelled = false;
+    const ctrl = new AbortController();
     setLoadingMc(true);
     (async () => {
       try {
-        const res = await fetchCardMonteCarlo(selectedId, mcYears, mcScenario, grade);
-        if (!cancelled) setMcResp(res);
-      } catch (e) {
-        console.error(e);
+        const res = await fetchCardMonteCarlo(selectedId, mcYears, mcScenario, grade, ctrl.signal);
+        if (!ctrl.signal.aborted) setMcResp(res);
+      } catch {
+        // ignore abort or transient errors
       } finally {
-        if (!cancelled) setLoadingMc(false);
+        if (!ctrl.signal.aborted) setLoadingMc(false);
       }
     })();
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
   }, [selectedId, mcYears, mcScenario, grade]);
 
@@ -218,143 +219,38 @@ export default function CardForecasterTab({
 
   return (
     <div className="space-y-5">
-      {/* Top Control Bar (identical layout to Thai & Japanese tabs) */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
-              <Search className="h-3.5 w-3.5" />
-              {tr(
-                lang,
-                `Search English Catalog (${totalCatalog.toLocaleString()} cards)`,
-                `ค้นหาการ์ดภาษาอังกฤษ (${totalCatalog.toLocaleString()} ใบ)`
-              )}
-            </span>
-            <select
-              value={setName}
-              onChange={(e) => {
-                setSetName(e.target.value);
-                setSelectedId(null);
-              }}
-              className="w-52 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:bg-white focus:outline-none"
-            >
-              <option value="">{tr(lang, "All Sets", "ทุกชุดการ์ด")}</option>
-              {sets.map((s) => (
-                <option key={s} value={s}>
-                  {formatEnSetName(s, setCodes[s])}
-                </option>
-              ))}
-            </select>
-            <select
-              value={rarity}
-              onChange={(e) => {
-                setRarity(e.target.value);
-                setSelectedId(null);
-              }}
-              className="w-40 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:bg-white focus:outline-none"
-            >
-              <option value="">{tr(lang, "All Rarities", "ทุกระดับความหายาก")}</option>
-              {(rarities.length > 0 ? rarities : meta.encoders.rarities).map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="text-xs text-slate-500">
-            {tr(lang, "Reference FX Rate:", "อัตราแลกเปลี่ยนอ้างอิง:")}{" "}
-            <strong className="font-mono text-slate-800">
-              1 USD = ฿{meta.usd_to_thb}
-            </strong>
-          </div>
-        </div>
-
-        {/* Forecast Horizon Picker */}
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <CalendarClock className="h-4 w-4 text-amber-600" />
-              {tr(lang, "Forecast Horizon:", "ระยะเวลาทำนายล่วงหน้า:")}
-            </span>
-            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              {HORIZON_PRESETS.map((preset) => (
-                <button
-                  key={preset.weeks}
-                  type="button"
-                  onClick={() => handleSelectHorizon(preset.weeks)}
-                  className={`rounded-lg px-2 py-1 transition ${
-                    Math.abs(horizonWeeks - preset.weeks) < 0.01
-                      ? "bg-amber-500 text-slate-950 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {formatHorizonPresetLabel(preset.weeks, lang)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-3">
-            <input
-              type="range"
-              min={0}
-              max={260}
-              step={1}
-              value={horizonWeeks < 1 ? 0 : Math.round(horizonWeeks)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                handleSelectHorizon(v === 0 ? ONE_DAY_WEEKS : v);
-              }}
-              aria-label={tr(lang, "Forecast horizon in weeks", "ระยะเวลาทำนายล่วงหน้า (สัปดาห์)")}
-              className="w-32 shrink-0 accent-amber-500 sm:w-40"
-            />
-            <span className="w-[116px] shrink-0 whitespace-nowrap rounded-lg bg-amber-50 px-2.5 py-1 text-center font-mono text-xs font-bold tabular-nums text-amber-900 ring-1 ring-amber-200">
-              {horizonText}
-            </span>
-          </div>
-        </div>
-
-        {/* Card Condition / Grade Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Award className="h-4 w-4 text-indigo-600" />
-              {tr(lang, "Card Condition / Grade:", "เกรดการ์ดที่ทำนาย:")}
-            </span>
-            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              {(
-                [
-                  ["raw", tr(lang, "Raw (Ungraded)", "การ์ดดิบ (ไม่เกรด)")],
-                  ["psa9", "PSA 9"],
-                  ["psa10", "PSA 10"],
-                ] as const
-              ).map(([gKey, gLabel]) => (
-                <button
-                  key={gKey}
-                  type="button"
-                  onClick={() => setGrade(gKey)}
-                  className={`rounded-lg px-3 py-1 transition ${
-                    grade === gKey
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {gLabel}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-            {tr(
-              lang,
-              "English Market Data: 52-Week Real History (TCGCSV & TCGplayer)",
-              "ข้อมูลตลาดอังกฤษ: ราคาย้อนหลังจริง 52 สัปดาห์ (TCGCSV & TCGplayer)"
-            )}
-          </span>
-        </div>
-      </div>
+      <MarketControlBar
+        lang={lang}
+        catalogBadgeLabel={tr(
+          lang,
+          `Search English Catalog (${totalCatalog.toLocaleString()} cards)`,
+          `ค้นหาการ์ดภาษาอังกฤษ (${totalCatalog.toLocaleString()} ใบ)`
+        )}
+        selectedSet={setName}
+        onChangeSet={(next) => {
+          setSetName(next);
+          setSelectedId(null);
+        }}
+        sets={sets}
+        formatSetLabel={(s) => formatEnSetName(s, setCodes[s])}
+        selectedRarity={rarity}
+        onChangeRarity={(next) => {
+          setRarity(next);
+          setSelectedId(null);
+        }}
+        rarities={rarities.length > 0 ? rarities : meta.encoders.rarities}
+        usdToThb={meta.usd_to_thb}
+        horizonWeeks={horizonWeeks}
+        horizonText={horizonText}
+        onSelectHorizon={handleSelectHorizon}
+        grade={grade}
+        onChangeGrade={setGrade}
+        dataSourcePill={tr(
+          lang,
+          "English Market Data: 52-Week Real History (TCGCSV & TCGplayer)",
+          "ข้อมูลตลาดอังกฤษ: ราคาย้อนหลังจริง 52 สัปดาห์ (TCGCSV & TCGplayer)"
+        )}
+      />
 
       {/* Main 12-Column Split */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
