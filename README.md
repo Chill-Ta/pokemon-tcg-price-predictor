@@ -1,49 +1,62 @@
 # Pokémon TCG Price Tracker & Forecaster (Thai • Japanese • English)
 
-A full-stack web application for checking live Pokémon TCG prices, forecasting upcoming price ranges in **Thai Baht (THB)** and **US Dollars (USD)**, comparing **PSA vs. CGC grading profitability** for Thai collectors, and valuing uploaded **Excel / CSV card portfolios** — separated clearly into **3 markets (Thai, Japanese, and English)** and built with **Next.js** and **Python FastAPI + LightGBM / PyTorch**.
+A web application and machine learning pipeline for browsing Pokémon TCG card prices, estimating future price ranges in **Thai Baht (THB)** and **US Dollars (USD)**, calculating **PSA vs. CGC grading costs** from Thailand, and tracking a **custom multi-market portfolio**.
+
+Built with **Next.js (TypeScript + Tailwind CSS + Recharts)** on the frontend and **FastAPI + LightGBM / scikit-learn** on the backend.
 
 ---
 
-## Key Features by Market
+## What Is Included
 
-### 1. 🇹🇭 Thai Pokémon Cards (THB)
-- **Real Thai Card Catalog:** Covers **10,251 quality-filtered Thai cards across 73 sets**, from Sun & Moon (`AS1a`–`AS6b`), Sword & Shield (`S5`–`S12a`), and Scarlet & Violet (`SV1`–`SV11s`, `SV8a`) through Mega Evolution (`MA1`–`MA7`).
-- **Japanese Price Comparison:** Matches **6,868 Thai cards** directly to their Japanese counterparts so collectors can immediately see how local Thai pricing compares to Japan.
-- **3-Level Price Ranges (Conservative / Base / Optimistic):** Forecasts 1-month price ranges and estimates Fair Market Value based on rarity, card age, and Japanese anchor pricing.
-- **PSA vs. CGC Grading Calculator (in THB):** Estimates net grading profit after all real local costs:
-  - Total Cost = Raw Card Price + Thai Middleman Grading Fee (including value-tier upcharges) + Round-Trip Shipping & Insurance + Estimated Import Customs/VAT Risk
-  - Net Proceeds = Expected Graded Sale Price minus Platform Fees (Facebook/Local ~1%, Shopee/Lazada ~9.5%, eBay ~14.25% + currency spread)
-  - Automatically shows the minimum Grade-10 chance needed to break even.
+### 1. Three Market Catalogs (15,000 Single Cards)
+Cards in each market are ranked by **market price, chase rarity, and Pokémon/Trainer popularity** first and filled to 5,000 single cards per language (sealed boxes/packs are excluded):
+- **Thai Market (`5,000` cards across 73 sets, 2019–2026):** Selected from `10,251` CardStreet Thailand cards (snapshot Dec 2026). Displays THB and USD prices, estimated fair value, Japanese counterpart reference when available, and a 20-point historical curve anchored to Japanese parity or the market index.
+- **Japanese Market (`5,000` cards across 100 sets, 2016–2026):** Combines 68 weeks of TCGCSV Japanese weekly data (Jan 2025 – Apr 2026) with Sun & Moon (e.g. Tag All Stars, Dream League, GX Ultra Shiny) and Mega Evolution sets. Stores up to 24 weekly price points per card.
+- **English Market (`5,000` cards across 140 sets, 1999–2025):** Combines TCGplayer 2024 weekly history and TCGCSV 2025–2026 single-card data (Base Set through Prismatic Evolutions, Surging Sparks, Paldean Fates, and Mega Evolution). Stores up to 24 weekly price points per card.
 
-### 2. 🇯🇵 Japanese Pokémon Cards (JP)
-- **68 Weeks of Real Price History:** Trained and charted on real weekly Japanese prices (2025–2026) across 53 sets (`SV8a`, `SV2a 151`, `S6a`, `M2a`, `M3`, and more).
-- **1-Month Hybrid Forecast:** Combines LightGBM and Ridge regression with daily JPY/THB & USD/THB exchange rates and the broader Pokémon market index.
+### 2. Forecasting & Scenario View
+- **Forecast Horizon:** Selectable from **1 day up to 5 years** (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `2Y`, `3Y`, `4Y`, `5Y`, plus a week slider).
+- **Condition / Grade Estimates:** Toggle between **Raw (Ungraded)**, **PSA 9**, and **PSA 10** estimates.
+- **50/50 History & Forecast Chart:** Shows historical prices on the left half and projected P10 / P50 / P90 ranges on the right half, with a THB / USD currency toggle.
+- **1–5 Year Scenario Table:** Shows Bear, Base, and Bull paths derived from the 4-week model drift and volatility.
 
-### 3. 🇺🇸 English Pokémon Cards (EN)
-- **Short- to Long-Term Outlook (1 Week – 5 Years):** Supports Raw, PSA 9, and PSA 10 tiers with 3-scenario simulations (Bear / Base / Bull).
-- **Live Daily Price Sync & Historic Import:** Pulls daily market prices from TCGCSV and supports uploading multi-year PriceCharting CSV/Excel files.
+### 3. Thailand Grading Cost Calculator (PSA vs. CGC)
+Available on all three market tabs. Estimates net profit in THB using:
+- **Costs:** Raw card price + Thai middleman grading fee (with value-tier upcharges) + round-trip shipping/insurance + a 15% customs/VAT risk assumption.
+- **Net Sale Proceeds:** Expected graded sale price minus channel fees (Facebook/Local ~1%, Shopee/Lazada ~9.5%, eBay ~14.25% + FX spread).
+- **Output:** Estimated net profit and the minimum Grade-10 probability needed to break even.
 
-### 4. 📊 Portfolio Valuation (Excel / CSV)
-- Upload any `.xlsx`, `.xls`, or `.csv` file (English or Thai column headers) to automatically detect card names, prices (auto-converting THB ↔ USD), and quantities.
-
----
-
-## How the Price Forecast Works (Plain English)
-
-1. **Predicts % Price Change Instead of Raw Baht:** Predicting percentage moves lets ฿50 cards and ฿20,000 chase cards learn shared patterns without distortion, then converts back to THB.
-2. **Uses Japan as a Leading Signal for Thailand:** Thai sets typically release 1–5 weeks after Japan, so Japanese price momentum and THB/JPY exchange rates help anticipate Thai market moves.
-3. **Shows a Price Range Instead of a Single Number:** Because local collectible markets have wide buy/sell spreads, the app displays Conservative, Base, and Optimistic estimates so collectors can plan for downside risk.
-4. **Strict Chronological Backtesting:** Models are evaluated on unseen future weeks with a time buffer between training and testing windows so future prices never leak into training.
+### 4. Custom Portfolio Builder & Interface
+- **My Portfolio:** Search and add cards from Thai, Japanese, or English catalogs, adjust grade (`Raw`, `PSA 9`, `PSA 10`) and quantity inline, project total portfolio value from 1 day to 5 years, and export to CSV. Saved locally in browser `localStorage`.
+- **UI Controls:** English / Thai interface switcher, Light / Dark mode, and click-to-zoom card preview.
 
 ---
 
-## Data Sources
+## How the Models Work
 
-- **Thai Card Prices (THB):** CardStreet (73 quality-filtered Thai sets)
-- **Japanese & English Daily/Weekly Prices:** [TCGCSV](https://tcgcsv.com/) (Category 85 Japan & Category 3 English) and [Quantitative_Portfolio_Pokemon_Card](https://github.com/nayelsdk/Quantitative_Portfolio_Pokemon_Card)
-- **Market Index & Grading Gem Rates:** TickerMint Pokémon 100 Index & CardHunt PSA Grading Report (Hugging Face)
-- **Daily Exchange Rates (THB/JPY, THB/USD):** [Frankfurter ECB API](https://api.frankfurter.dev/)
-- **Disclaimer:** Built for educational and data-analysis purposes only — **not financial advice**.
+- **Primary Regression Method:** **Quantile Regression** predicting 4-week log-returns at three quantiles (**P10** lower bound, **P50** median, **P90** upper bound), calibrated with **Conformalized Quantile Regression (CQR)** to target ~80% interval coverage.
+  - **Thai Market:** 2-stage LightGBM Quantile Regression (global EN+JP+TH stage followed by Thai residual stage) + CQR, plus a separate LightGBM Quantile model for Thai Fair Value estimation using Japanese anchor price, set release lag, and rarity.
+  - **Japanese Market:** Hybrid Quantile Regression blending **LightGBM (65%) + Ridge Linear Regression (35%)** + CQR.
+  - **English Market:** LightGBM Quantile Regression + CQR.
+- **Direction Probability:** A separate **LightGBM Binary Classifier** per market estimates the probability that a card's price rises by more than 5%.
+- **Validation:** Chronological walk-forward backtesting across 3 separate 8-week test windows with a 4-week gap (embargo) between training and test periods to prevent future data leakage.
+
+### Limitations & Disclaimer
+- The models are trained for **4-week horizons** on weekly historical snapshots. Longer horizons (3 months to 5 years) are statistical extrapolations from historical drift and volatility, not separate multi-year ML models.
+- Long-term weekly archives for Thai cards are not publicly available, so Thai historical charts and 4-week backtests rely in part on Japanese/English price movements and the market index.
+- Real collectible prices can move sharply due to reprints, rotation, or sudden demand changes. This project is for **educational and analytical purposes only — not financial advice**.
+
+---
+
+## Data Sources & Coverage Years
+
+| Market / Data | Source | Coverage |
+| :--- | :--- | :--- |
+| **Thai Cards (THB)** | CardStreet Thailand | 2019–2026 sets (snapshot Dec 2026) |
+| **Japanese Cards (JPY/THB)** | [TCGCSV](https://tcgcsv.com/) (Category 85) | 2016–2026 sets (price data Jan 2025 – Apr 2026) |
+| **English Cards (USD/THB)** | [Quantitative_Portfolio_Pokemon_Card](https://github.com/nayelsdk/Quantitative_Portfolio_Pokemon_Card) & [TCGCSV](https://tcgcsv.com/) (Category 3) | 1999–2025 sets (price data Dec 2023 – Apr 2026) |
+| **Exchange Rates (THB/USD, THB/JPY)** | [Frankfurter ECB API](https://api.frankfurter.dev/) | 2023–2026 (1,454 daily points) |
+| **Pokémon Market Index** | TickerMint Pokémon 100 Index | 2024–2026 (1,024 daily points) |
 
 ---
 
@@ -51,21 +64,22 @@ A full-stack web application for checking live Pokémon TCG prices, forecasting 
 
 ```text
 pokemon-tcg-price-predictor/
-├── model/                          # Data collectors, EDA, and per-market ML training
-│   ├── en_market/                  # English market training pipeline (train_en.py)
-│   ├── jp_market/                  # Japanese market training pipeline (train_jp.py)
+├── model/                          # Data scripts, EDA, and per-market ML training
+│   ├── en_market/                  # English market training (train_en.py) & price sync
+│   ├── jp_market/                  # Japanese market training (train_jp.py)
 │   ├── thai_market/                # Thai data fetchers, features, grading ROI & training
 │   ├── evaluate_all_models.py      # Side-by-side evaluation across EN / JP / TH
-│   ├── export_api_catalogs.py      # Exports compact TH & JP catalogs for FastAPI
-│   ├── data/                       # Price history, snapshots & daily FX data
+│   ├── export_api_catalogs.py      # Base catalog exporter for FastAPI
+│   ├── expand_catalogs_5k.py       # Ranks & builds TH / JP / EN catalogs (5,000 cards each)
+│   ├── data/                       # Historical CSVs, snapshots & daily FX rates
 │   └── artifacts/                  # Saved models separated by en_market / jp_market / thai_market
 ├── api/                            # FastAPI Backend
-│   ├── main.py                     # REST API for TH / JP / EN search, forecast, grading ROI & portfolio
-│   └── artifacts/                  # Pre-computed catalogs & model bundles ready for serving
-└── web/                            # Next.js + Tailwind CSS + Recharts Frontend
-    ├── app/                        # Main layout & 3-market navigation (Thai / Japanese / English)
-    ├── components/                 # ThaiMarketTab, JapanMarketTab, CardForecasterTab, BatchCsvTab
-    └── lib/                        # Typed API client & TypeScript interfaces
+│   ├── main.py                     # REST endpoints for TH / JP / EN search, forecast & grading ROI
+│   └── artifacts/                  # Pre-computed JSON catalogs (~28 MB total) & model bundles
+└── web/                            # Next.js 15 + Tailwind CSS + Recharts Frontend
+    ├── app/                        # Layout, theme & 3-market navigation
+    ├── components/                 # ThaiMarketTab, JapanMarketTab, CardForecasterTab, BatchCsvTab, ModelInsightsTab, GradingRoiCard, CardZoomModal
+    └── lib/                        # API client, i18n (EN/TH), official set names & shared analytics
 ```
 
 ---
@@ -78,7 +92,7 @@ cd api
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
-Interactive API Docs: `http://localhost:8000/docs`
+API documentation: `http://localhost:8000/docs`
 
 ### 2. Start Next.js Frontend (Terminal 2)
 ```powershell
@@ -88,16 +102,10 @@ npm run dev
 ```
 Open `http://localhost:3000` in your browser.
 
-### 3. Refresh Data & Retrain Models (Optional)
+### 3. Optional: Retrain Models & Rebuild Catalogs
 ```powershell
-# Fetch latest Thai prices, Japanese anchors & daily FX rates
-python model/thai_market/fetch_thai_prices.py
-
-# Train each market independently
 python model/en_market/train_en.py
 python model/jp_market/train_jp.py
 python model/thai_market/train_thai.py
-
-# Export updated Thai & Japanese catalogs to api/artifacts/
-python model/export_api_catalogs.py
+python model/expand_catalogs_5k.py
 ```

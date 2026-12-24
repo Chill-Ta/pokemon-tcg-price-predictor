@@ -225,7 +225,7 @@ export default function JapanMarketTab({
               }}
               className="w-52 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-amber-500 focus:bg-white focus:outline-none"
             >
-              <option value="">{tr(lang, "All Japanese Sets", "ทุกชุดการ์ดญี่ปุ่น")}</option>
+              <option value="">{tr(lang, "All Sets", "ทุกชุดการ์ด")}</option>
               {sets.map((s) => (
                 <option key={s} value={s}>
                   {formatJpSetName(s)}
@@ -346,8 +346,8 @@ export default function JapanMarketTab({
       {/* Main 12-Column Split */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left List */}
-        <div className="space-y-4 lg:col-span-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="lg:relative lg:col-span-4 lg:min-h-[640px]">
+          <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:absolute lg:inset-0">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -405,7 +405,7 @@ export default function JapanMarketTab({
               {loadingList && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />}
             </div>
 
-            <div className="mt-2 max-h-[540px] space-y-2 overflow-y-auto pr-1">
+            <div className="mt-2 max-h-[540px] min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 lg:max-h-none">
               {cards.map((c) => {
                 const active = c.product_id === selectedId;
                 return (

@@ -104,7 +104,7 @@ export default function ModelInsightsTab({
     {
       market: tr(lang, "🇹🇭 Thai Cards (THB)", "🇹🇭 การ์ดภาษาไทย (THB)"),
       source: tr(lang, "CardStreet snapshot + JP trend", "ราคาตั้งขาย CardStreet + แนวโน้มญี่ปุ่น"),
-      catalog: tr(lang, "10,251 rows (3,000 in app)", "ข้อมูล 10,251 ใบ (เปิดค้นหา 3,000 ใบ)"),
+      catalog: tr(lang, "10,251 source rows (5,000 in app)", "ข้อมูลต้นทาง 10,251 ใบ (เปิดค้นหา 5,000 ใบ)"),
       avgError: "3.5% – 4.2%",
       vsFlat: "+10.4%",
       rangeReliability: "72.4% – 82.4%",
@@ -114,7 +114,7 @@ export default function ModelInsightsTab({
     {
       market: tr(lang, "🇯🇵 Japanese Cards (JPY / THB)", "🇯🇵 การ์ดภาษาญี่ปุ่น (JPY / THB)"),
       source: tr(lang, "TCGCSV 68-week archive", "ราคารายสัปดาห์ TCGCSV 68 สัปดาห์"),
-      catalog: tr(lang, "454,197 rows (1,200 in app)", "454,197 แถว (เปิดค้นหา 1,200 ใบ)"),
+      catalog: tr(lang, "454,197 rows + SM/Mega snapshot (5,000 in app)", "454,197 แถว + ชุด SM/Mega (เปิดค้นหา 5,000 ใบ)"),
       avgError: "2.6% – 4.0%",
       vsFlat: "+8.7%",
       rangeReliability: "78.5% – 82.6%*",
@@ -124,7 +124,7 @@ export default function ModelInsightsTab({
     {
       market: tr(lang, "🇺🇸 English Cards (USD / THB)", "🇺🇸 การ์ดภาษาอังกฤษ (USD / THB)"),
       source: tr(lang, "TCGplayer 2024 + TCGCSV 2025–26", "TCGplayer 2024 + TCGCSV 2025–26"),
-      catalog: tr(lang, "152,089 recent rows (1,200 in app)", "152,089 แถวล่าสุด (เปิดค้นหา 1,200 ใบ)"),
+      catalog: tr(lang, "2024 + 2025–26 single cards (5,000 in app)", "การ์ดเดี่ยวปี 2024 + 2025–26 (เปิดค้นหา 5,000 ใบ)"),
       avgError: "3.8% – 5.2%",
       vsFlat: "+5.3%",
       rangeReliability: "70.2% – 83.9%",
@@ -187,8 +187,8 @@ export default function ModelInsightsTab({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               {tr(
                 lang,
-                "Snapshot of 10,251 Thai cards across 73 sets (2019–2026; price snapshot Dec 2026). 3,000 cards loaded in app; historical line uses JP parity or market index.",
-                "ข้อมูลราคาตั้งขายการ์ดไทย 10,251 ใบจาก 73 ชุด (ชุดปี 2019–2026 • ดึงราคา ธ.ค. 2026) เปิดค้นหา 3,000 ใบ โดยกราฟย้อนหลังอ้างอิงแนวโน้มตลาดญี่ปุ่นและดัชนีตลาด"
+                "Snapshot of 10,251 Thai cards across 73 sets (2019–2026; snapshot Dec 2026). 5,000 cards loaded in app (prioritizing higher-value and popular cards); historical line uses JP parity or market index.",
+                "ข้อมูลราคาตั้งขายการ์ดไทย 10,251 ใบจาก 73 ชุด (ชุดปี 2019–2026 • ดึงข้อมูล ธ.ค. 2026) เปิดค้นหา 5,000 ใบ (เรียงคัดใบที่มีราคา/ความนิยมก่อน) โดยกราฟย้อนหลังอ้างอิงแนวโน้มตลาดญี่ปุ่นและดัชนีตลาด"
               )}
             </p>
           </div>
@@ -206,8 +206,8 @@ export default function ModelInsightsTab({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               {tr(
                 lang,
-                "454,197 weekly price records over 68 weeks (Jan 2025 – Apr 2026) across 53 Japanese sets. 1,200 cards loaded in app.",
-                "ข้อมูลราคารายสัปดาห์ 454,197 แถว ตลอด 68 สัปดาห์ (ม.ค. 2025 – เม.ย. 2026) จาก 53 ชุดญี่ปุ่น เปิดค้นหา 1,200 ใบ"
+                "454,197 weekly records (Jan 2025 – Apr 2026) plus Sun & Moon / Mega sets across 100 Japanese sets (2016–2026). 5,000 cards loaded in app (prioritizing higher-value and popular cards).",
+                "ข้อมูลราคารายสัปดาห์ 454,197 แถว (ม.ค. 2025 – เม.ย. 2026) รวมกับชุด Sun & Moon และ Mega รวม 100 ชุด (ชุดปี 2016–2026) เปิดค้นหา 5,000 ใบ (เรียงคัดใบที่มีราคา/ความนิยมก่อน)"
               )}
             </p>
           </div>
@@ -227,8 +227,8 @@ export default function ModelInsightsTab({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               {tr(
                 lang,
-                `TCGplayer weekly data (Jan–Dec 2024: ${meta.eda.total_weekly_rows.toLocaleString()} rows) + TCGCSV archive (Jan 2025 – Apr 2026: 152,089 rows). 1,200 cards in app.`,
-                `ข้อมูลรายสัปดาห์ TCGplayer (ปี 2024: ${meta.eda.total_weekly_rows.toLocaleString()} แถว) และ TCGCSV (ม.ค. 2025 – เม.ย. 2026: 152,089 แถว) เปิดค้นหา 1,200 ใบ`
+                `TCGplayer weekly data (2024: ${meta.eda.total_weekly_rows.toLocaleString()} rows) + TCGCSV archive (2025–2026) across 140 sets (1999–2025). 5,000 single cards loaded (sealed packs excluded).`,
+                `ข้อมูลรายสัปดาห์ TCGplayer (ปี 2024: ${meta.eda.total_weekly_rows.toLocaleString()} แถว) และ TCGCSV (ปี 2025–2026) จาก 140 ชุด (ชุดปี 1999–2025) เปิดค้นหา 5,000 ใบ (คัดใบที่มีราคา/ความนิยมก่อน และตัดแพคซีลออกทั้งหมด)`
               )}
             </p>
           </div>
@@ -277,9 +277,9 @@ export default function ModelInsightsTab({
           <div className="text-xs font-medium text-slate-500">
             {tr(lang, "Cards in App Catalog", "จำนวนการ์ดในระบบ")}
           </div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">5,400</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">15,000</div>
           <div className="mt-0.5 text-xs text-slate-500">
-            {tr(lang, "3,000 TH • 1,200 JP • 1,200 EN", "ไทย 3,000 • ญี่ปุ่น 1,200 • อังกฤษ 1,200")}
+            {tr(lang, "5,000 TH • 5,000 JP • 5,000 EN", "ไทย 5,000 • ญี่ปุ่น 5,000 • อังกฤษ 5,000")}
           </div>
         </div>
 
@@ -549,20 +549,20 @@ export default function ModelInsightsTab({
         <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs text-slate-600 sm:grid-cols-2">
           {(lang === "th"
             ? [
-                "ค้นหาและดูราคาการ์ดแยก 3 ตลาด: ไทย (3,000 ใบ), ญี่ปุ่น (1,200 ใบ) และอังกฤษ (1,200 ใบ) แสดงราคาคู่ทั้งบาทและ USD",
-                "ดูช่วงราคาคาดการณ์ (ต่ำสุด–ค่ากลาง–สูงสุด) และเลือกช่วงเวลาได้ตั้งแต่ 1 วัน ถึง 5 ปี พร้อมจำลองตลาด 3 กรณี",
-                "สลับดูราคาประมาณการตามเกรด (การ์ดดิบ, PSA 9, PSA 10) และคลิกที่รูปการ์ดเพื่อซูมดูภาพใหญ่ได้",
-                "คำนวณความคุ้มค่าส่งเกรด PSA vs. CGC จากไทย พร้อมแสดงโอกาสได้เกรด 10 ขั้นต่ำที่คุ้มทุน",
-                "จัดพอร์ตการ์ดของคุณเองจากทั้ง 3 ตลาด เลือกเกรด/จำนวน และส่งออกเป็นไฟล์ CSV ได้",
+                "ค้นหาและดูราคาการ์ดแยก 3 ตลาด: ไทย (5,000 ใบ), ญี่ปุ่น (5,000 ใบ) และอังกฤษ (5,000 ใบ) รวม 15,000 ใบ เรียงคัดจากมูลค่า ความหายาก และความนิยมเป็นหลัก",
+                "ใช้โมเดล Quantile Regression (LightGBM + CQR และผสม Ridge ในตลาดญี่ปุ่น) ประมาณช่วงราคาต่ำสุด–ค่ากลาง–สูงสุด ตั้งแต่ 1 วัน ถึง 5 ปี",
+                "สลับดูราคาประมาณการตามเกรด (การ์ดดิบ, PSA 9, PSA 10) และคลิกที่รูปการ์ดเพื่อซูมดูรายละเอียด",
+                "คำนวณประมาณการกำไร-ขาดทุนการส่งเกรด PSA vs. CGC จากไทย พร้อมแสดงโอกาสได้เกรด 10 ขั้นต่ำที่คุ้มทุน",
+                "จัดพอร์ตการ์ดเองจากทั้ง 3 ตลาด เลือกเกรด/จำนวน เก็บไว้ในเบราว์เซอร์ (localStorage) และส่งออกเป็น CSV ได้",
                 "รองรับการสลับภาษาไทย/อังกฤษ และโหมดสว่าง/โหมดมืดทั้งหน้าเว็บ",
               ]
             : [
-                "Browse cards across 3 markets: Thai (3,000), Japanese (1,200), and English (1,200) with THB & USD prices",
-                "View estimated price ranges (Low / Base / High) from 1 day up to 5 years plus 3-case market scenario paths",
-                "Switch between Raw, PSA 9, and PSA 10 estimates, and click any card image to zoom in",
-                "Estimate PSA vs. CGC grading net profit from Thailand along with minimum breakeven Gem-10 rate",
-                "Build a custom multi-market portfolio with grade & quantity controls and export to CSV",
-                "Full English / Thai UI toggle and Light / Dark mode support",
+                "Search 15,000 cards across 3 markets: Thai (5,000), Japanese (5,000), and English (5,000), prioritizing market value, chase rarity, and popularity",
+                "Uses Quantile Regression (LightGBM + CQR, plus Ridge hybrid for JP) to estimate Low / Base / High price ranges from 1 day to 5 years",
+                "Switch between Raw, PSA 9, and PSA 10 price estimates and click any card image to view it zoomed in",
+                "Calculate estimated PSA vs. CGC grading costs and breakeven Gem-10 rate for submissions from Thailand",
+                "Build a custom multi-market portfolio with grade and quantity controls (saved in browser localStorage) and export to CSV",
+                "English / Thai interface toggle and Light / Dark theme support",
               ]
           ).map((item) => (
             <div key={item} className="flex items-start gap-2">
