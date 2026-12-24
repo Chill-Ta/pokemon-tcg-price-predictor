@@ -24,3 +24,19 @@ web/.vercel/
 .DS_Store
 Thumbs.db
 *.log
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Vercel CLI local state
+.vercel/
+vercel-api/.vercel/
+
+# Env files with secrets (keep example templates)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.docker.example
+
+# Local temporary uploads
+api/data/

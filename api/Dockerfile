@@ -22,14 +22,15 @@ COPY model/thai_market/__init__.py ./model/thai_market/__init__.py
 COPY model/thai_market/grading_roi.py ./model/thai_market/grading_roi.py
 RUN touch ./model/__init__.py
 
-# Non-root user for security
-RUN useradd --create-home --shell /bin/bash appuser \
+# Non-root user with UID 1000 (required by Hugging Face Spaces & best practice)
+RUN useradd -m -u 1000 --shell /bin/bash appuser \
     && chown -R appuser:appuser /app
 USER appuser
 
-EXPOSE 8000
+ENV PORT=8000
+EXPOSE 8000 7860
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)" || exit 1
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"8000\")}/health', timeout=4)" || exit 1
 
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

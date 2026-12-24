@@ -40,6 +40,9 @@ if str(REPO_DIR) not in sys.path:
     sys.path.insert(0, str(REPO_DIR))
 
 from model.thai_market.grading_roi import ThaiGradingConfig, compare_grading_options_table
+from api.supabase_store import SupabaseCatalogStore
+
+SUPABASE = SupabaseCatalogStore()
 
 app = FastAPI(
     title="Pokémon TCG Price Forecaster API (Up to 5 Years)",
@@ -484,6 +487,8 @@ def health() -> Dict[str, Any]:
     return {
         "status": "ok",
         "models_loaded": list(MODELS.keys()),
+        "storage_backend": "supabase" if SUPABASE.is_seeded("th") else "local_json",
+        "supabase_configured": SUPABASE.enabled,
         "catalog_cards": len(CATALOG),
         "usd_to_thb": USD_TO_THB,
     }
@@ -599,17 +604,29 @@ def search_cards(
     set_f = set_name.strip().lower()
     rar_f = rarity.strip().lower()
 
-    matched = []
-    for col_low, rar_low, hay, c in EN_SEARCH_INDEX:
-        if set_f and col_low != set_f:
-            continue
-        if rar_f and rar_low != rar_f:
-            continue
-        if query and query not in hay:
-            continue
-        matched.append(c)
-        if len(matched) >= limit:
-            break
+    sb_res = SUPABASE.search_en(q.strip(), set_name.strip(), rarity.strip(), limit)
+    if sb_res is not None:
+        matched, sb_meta = sb_res
+        sets_out = sb_meta.get("sets") or EN_SETS
+        rarities_out = sb_meta.get("rarities") or EN_RARITIES
+        set_codes_out = (sb_meta.get("extra") or {}).get("set_codes") or EN_SET_CODES
+        total_cat = int(sb_meta.get("total_cards") or len(CATALOG))
+    else:
+        matched = []
+        for col_low, rar_low, hay, c in EN_SEARCH_INDEX:
+            if set_f and col_low != set_f:
+                continue
+            if rar_f and rar_low != rar_f:
+                continue
+            if query and query not in hay:
+                continue
+            matched.append(c)
+            if len(matched) >= limit:
+                break
+        sets_out = EN_SETS
+        rarities_out = EN_RARITIES
+        set_codes_out = EN_SET_CODES
+        total_cat = len(CATALOG)
 
     items = []
     for c in matched:
@@ -639,10 +656,10 @@ def search_cards(
     return {
         "cards": items,
         "total": len(items),
-        "total_catalog": len(CATALOG),
-        "sets": EN_SETS,
-        "set_codes": EN_SET_CODES,
-        "rarities": EN_RARITIES,
+        "total_catalog": total_cat,
+        "sets": sets_out,
+        "set_codes": set_codes_out,
+        "rarities": rarities_out,
         "usd_to_thb": USD_TO_THB,
         "tcgcsv_synced_at": TCGCSV_DATA.get("syncedAt"),
     }
@@ -664,7 +681,7 @@ def forecast_catalog_card(
     ),
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    card = CATALOG_BY_ID.get(card_variant_id)
+    card = SUPABASE.get_en_by_id(card_variant_id) or CATALOG_BY_ID.get(card_variant_id)
     if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดที่ระบุในแคตตาล็อก")
 
@@ -843,7 +860,7 @@ def montecarlo_long_term(
     log-return mean & volatility (with PriceCharting multi-year drift & TCGCSV live anchor when available).
     """
     t0 = time.perf_counter()
-    card = CATALOG_BY_ID.get(card_variant_id)
+    card = SUPABASE.get_en_by_id(card_variant_id) or CATALOG_BY_ID.get(card_variant_id)
     if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดที่ระบุในแคตตาล็อก")
 
@@ -1428,6 +1445,16 @@ def search_thai_cards(
     sc_f = set_code.strip().lower()
     rar_f = rarity.strip().lower()
 
+    sb_res = SUPABASE.search_thai(q.strip(), set_code.strip(), rarity.strip(), limit)
+    if sb_res is not None:
+        matched, sb_meta = sb_res
+        return {
+            "cards": matched,
+            "total_catalog": int(sb_meta.get("total_cards") or len(THAI_CATALOG)),
+            "sets": sb_meta.get("sets") or THAI_SETS,
+            "rarities": sb_meta.get("rarities") or THAI_RARITIES,
+        }
+
     matched = []
     for sc_low, rar_low, hay, summary in THAI_SEARCH_INDEX:
         if sc_f and sc_low != sc_f:
@@ -1453,7 +1480,7 @@ def get_thai_card_detail(
     card_uid: str,
     gem10_prob_pct: float = Query(default=50.0, ge=5.0, le=95.0),
 ) -> Dict[str, Any]:
-    card = THAI_BY_ID.get(card_uid)
+    card = SUPABASE.get_thai_by_uid(card_uid) or THAI_BY_ID.get(card_uid)
     if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดภาษาไทยที่ระบุ")
 
@@ -1502,6 +1529,16 @@ def search_jp_cards(
     sc_f = set_code.strip().lower()
     rar_f = rarity.strip().lower()
 
+    sb_res = SUPABASE.search_jp(q.strip(), set_code.strip(), rarity.strip(), limit)
+    if sb_res is not None:
+        matched, sb_meta = sb_res
+        return {
+            "cards": matched,
+            "total_catalog": int(sb_meta.get("total_cards") or len(JP_CATALOG)),
+            "sets": sb_meta.get("sets") or JP_SETS,
+            "rarities": sb_meta.get("rarities") or JP_RARITIES,
+        }
+
     matched = []
     for sc_low, rar_low, hay, summary in JP_SEARCH_INDEX:
         if sc_f and sc_low != sc_f:
@@ -1524,7 +1561,7 @@ def search_jp_cards(
 
 @app.get("/api/jp/cards/{product_id}")
 def get_jp_card_detail(product_id: int) -> Dict[str, Any]:
-    card = JP_BY_ID.get(product_id)
+    card = SUPABASE.get_jp_by_id(product_id) or JP_BY_ID.get(product_id)
     if not card:
         raise HTTPException(status_code=404, detail="ไม่พบการ์ดญี่ปุ่นที่ระบุ")
 
