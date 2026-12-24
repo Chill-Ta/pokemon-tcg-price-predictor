@@ -73,9 +73,13 @@ pokemon-tcg-price-predictor/
 │   ├── expand_catalogs_5k.py       # Ranks & builds TH / JP / EN catalogs (5,000 cards each)
 │   ├── data/                       # Historical CSVs, snapshots & daily FX rates
 │   └── artifacts/                  # Saved models separated by en_market / jp_market / thai_market
-├── api/                            # FastAPI Backend
+├── api/                            # FastAPI Backend (local development)
 │   ├── main.py                     # REST endpoints for TH / JP / EN search, forecast & grading ROI
-│   └── artifacts/                  # Pre-computed JSON catalogs (~28 MB total) & model bundles
+│   └── artifacts/                  # Pre-computed JSON catalogs & model bundles
+├── vercel-api/                     # Lightweight FastAPI Serverless Backend for Vercel (~3.1 MB gzip catalogs)
+│   ├── api/index.py                # Serves all 15,000 cards directly from bundled .json.gz files
+│   ├── requirements.txt            # Minimal runtime dependencies (fastapi)
+│   └── vercel.json                 # Vercel Python routing config
 └── web/                            # Next.js 15 + Tailwind CSS + Recharts Frontend
     ├── app/                        # Layout, theme & 3-market navigation
     ├── components/                 # ThaiMarketTab, JapanMarketTab, CardForecasterTab, BatchCsvTab, ModelInsightsTab, GradingRoiCard, CardZoomModal
@@ -102,13 +106,9 @@ npm run dev
 ```
 Open `http://localhost:3000` in your browser.
 
-### 3. Deploy with Docker Compose
-```powershell
-copy .env.docker.example .env
-# Edit NEXT_PUBLIC_API_URL & CORS_ORIGINS in .env for your server/domain
-docker compose up -d --build
-```
-Web UI: `http://localhost:3000` • API Docs: `http://localhost:8000/docs`
+### 3. Production Deployment (Vercel Free)
+- **Web App:** https://pokemon-tcg-web-nine.vercel.app (Root Directory: `web`, Env: `NEXT_PUBLIC_API_URL`)
+- **Serverless API:** https://pokemon-tcg-api-psi.vercel.app (Root Directory: `vercel-api`, serves 15,000 cards from `api/data/*.json.gz`)
 
 ### 4. Optional: Retrain Models & Rebuild Catalogs
 ```powershell
