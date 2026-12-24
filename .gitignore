@@ -38,13 +38,14 @@ vercel-api/.vercel/
 !**/.env.example
 !**/.env.docker.example
 
-# Local temporary uploads
+# Next.js auto-generated types
+web/next-env.d.ts
+
+# Local temporary uploads & daily snapshots
 api/data/
+api/artifacts/tcgcsv_latest.json
 
-api/artifacts/cards_catalog.json (10.6 MB)
-api/artifacts/jp_cards_catalog.json (8.5 MB)
-api/artifacts/thai_cards_catalog.json (8.1 MB)
-
-  
-
-  
+# Large uncompressed local catalogs (Vercel uses vercel-api/api/data/*.json.gz)
+api/artifacts/cards_catalog.json
+api/artifacts/jp_cards_catalog.json
+api/artifacts/thai_cards_catalog.json

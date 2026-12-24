@@ -106,11 +106,7 @@ npm run dev
 ```
 Open `http://localhost:3000` in your browser.
 
-### 3. Production Deployment (Vercel Free)
-- **Web App:** https://pokemon-tcg-web-nine.vercel.app (Root Directory: `web`, Env: `NEXT_PUBLIC_API_URL`)
-- **Serverless API:** https://pokemon-tcg-api-psi.vercel.app (Root Directory: `vercel-api`, serves 15,000 cards from `api/data/*.json.gz`)
-
-### 4. Optional: Retrain Models & Rebuild Catalogs
+### 3. Optional: Retrain Models & Rebuild Catalogs
 ```powershell
 python model/en_market/train_en.py
 python model/jp_market/train_jp.py
