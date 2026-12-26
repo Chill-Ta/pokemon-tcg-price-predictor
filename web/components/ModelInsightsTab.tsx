@@ -103,8 +103,8 @@ export default function ModelInsightsTab({
   const marketComparison = [
     {
       market: tr(lang, "🇹🇭 Thai Cards (THB)", "🇹🇭 การ์ดภาษาไทย (THB)"),
-      source: tr(lang, "CardStreet snapshot + JP trend", "ราคาตั้งขาย CardStreet + แนวโน้มญี่ปุ่น"),
-      catalog: tr(lang, "10,251 source rows (5,000 in app)", "ข้อมูลต้นทาง 10,251 ใบ (เปิดค้นหา 5,000 ใบ)"),
+      source: tr(lang, "CardStreet + TCG Thailand + JP trend", "CardStreet + TCG Thailand + แนวโน้มญี่ปุ่น"),
+      catalog: tr(lang, "10,251 + 12,680 listings (5,000 in app)", "ข้อมูลต้นทาง 10,251 + 12,680 รายการ (เปิดค้นหา 5,000 ใบ)"),
       avgError: "3.5% – 4.2%",
       vsFlat: "+10.4%",
       rangeReliability: "72.4% – 82.4%",
@@ -169,7 +169,7 @@ export default function ModelInsightsTab({
             </div>
           </div>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
-            {tr(lang, "5 Public Data Sources", "ข้อมูลจาก 5 แหล่งสาธารณะ")}
+            {tr(lang, "6 Public Data Sources", "ข้อมูลจาก 6 แหล่งสาธารณะ")}
           </span>
         </div>
 
@@ -183,12 +183,12 @@ export default function ModelInsightsTab({
                 2019–2026
               </span>
             </div>
-            <div className="mt-1 text-[11px] font-semibold text-amber-800">CardStreet Thailand</div>
+            <div className="mt-1 text-[11px] font-semibold text-amber-800">CardStreet • TCG Thailand</div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               {tr(
                 lang,
-                "Snapshot of 10,251 Thai cards across 73 sets (2019–2026; snapshot Dec 2026). 5,000 cards loaded in app (prioritizing higher-value and popular cards); historical line uses JP parity or market index.",
-                "ข้อมูลราคาตั้งขายการ์ดไทย 10,251 ใบจาก 73 ชุด (ชุดปี 2019–2026 • ดึงข้อมูล ธ.ค. 2026) เปิดค้นหา 5,000 ใบ (เรียงคัดใบที่มีราคา/ความนิยมก่อน) โดยกราฟย้อนหลังอ้างอิงแนวโน้มตลาดญี่ปุ่นและดัชนีตลาด"
+                "CardStreet (10,251 cards, 73 sets) + TCG Thailand (12,680 listings, 105 sets, 50,779 stock units, likes & demand). 5,000 cards loaded in app (92.9% matched across both sites).",
+                "ข้อมูลจาก CardStreet (10,251 ใบ, 73 ชุด) ผสานกับ TCG Thailand (12,680 รายการ, 105 ชุด, สต็อกจริง 50,779 ชิ้น และยอดถูกใจ) เปิดค้นหา 5,000 ใบ (จับคู่ข้าม 2 ตลาดได้ 92.9%)"
               )}
             </p>
           </div>

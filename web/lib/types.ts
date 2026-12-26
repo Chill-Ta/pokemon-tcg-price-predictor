@@ -265,6 +265,11 @@ export interface ThaiCardItem {
   image_url: string;
   price_thb: number;
   raw_cardstreet_thb: number;
+  tcgth_min_price_thb?: number | null;
+  tcgth_stock?: number;
+  tcgth_shops?: number;
+  tcgth_likes?: number;
+  tcgth_desired?: number;
   price_adjusted_note: boolean;
   jp_price_thb: number | null;
   th_to_jp_ratio: number | null;

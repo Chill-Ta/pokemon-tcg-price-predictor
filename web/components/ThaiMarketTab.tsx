@@ -288,8 +288,8 @@ export default function ThaiMarketTab({
         onChangeGrade={setGrade}
         dataSourcePill={tr(
           lang,
-          "Thai Market Data: CardStreet + Japan Parity",
-          "ข้อมูลตลาดไทย: CardStreet + เทียบราคาญี่ปุ่น"
+          "Thai Market Data: CardStreet + TCG Thailand + Japan Parity",
+          "ข้อมูลตลาดไทย: CardStreet + TCG Thailand + เทียบราคาญี่ปุ่น"
         )}
       />
 
@@ -490,6 +490,8 @@ export default function ThaiMarketTab({
                           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                             {grade !== "raw"
                               ? tr(lang, "Estimated", "ประมาณการ")
+                              : selectedCard.tcgth_min_price_thb && selectedCard.price_thb >= 150
+                              ? "CardStreet • TCGTH"
                               : selectedCard.price_adjusted_note
                               ? tr(lang, "Parity Adjusted", "ปรับเทียบตลาดไทย")
                               : "CardStreet"}

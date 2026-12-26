@@ -10,7 +10,7 @@ Built with **Next.js (TypeScript + Tailwind CSS + Recharts)** on the frontend an
 
 ### 1. Three Market Catalogs (15,000 Single Cards)
 Cards in each market are ranked by **market price, chase rarity, and Pokémon/Trainer popularity** first and filled to 5,000 single cards per language (sealed boxes/packs are excluded):
-- **Thai Market (`5,000` cards across 73 sets, 2019–2026):** Selected from `10,251` CardStreet Thailand cards (snapshot Dec 2026). Displays THB and USD prices, estimated fair value, Japanese counterpart reference when available, and a 20-point historical curve anchored to Japanese parity or the market index.
+- **Thai Market (`5,000` cards across 73 sets, 2019–2026):** Combines `10,251` CardStreet Thailand cards with `12,680` TCG Thailand (`tcgthailand.com`) listings (92.9% match rate; adds real Thai shop stock, shop count, collector likes, and 2-market consensus pricing for collectible cards ≥ ฿150). Displays THB and USD prices, estimated fair value, Japanese counterpart reference when available, and a 20-point historical curve anchored to Japanese parity or the market index.
 - **Japanese Market (`5,000` cards across 100 sets, 2016–2026):** Combines 68 weeks of TCGCSV Japanese weekly data (Jan 2025 – Apr 2026) with Sun & Moon (e.g. Tag All Stars, Dream League, GX Ultra Shiny) and Mega Evolution sets. Stores up to 24 weekly price points per card.
 - **English Market (`5,000` cards across 141 sets, 1999–2025):** Combines TCGplayer 2024 weekly history and TCGCSV 2025–2026 single-card data (Base Set through Prismatic Evolutions, Surging Sparks, Paldean Fates, and Mega Evolution). Stores up to 24 weekly price points per card.
 
@@ -52,7 +52,7 @@ Available on all three market tabs. Estimates net profit in THB using:
 
 | Market / Data | Source | Coverage |
 | :--- | :--- | :--- |
-| **Thai Cards (THB)** | CardStreet Thailand | 2019–2026 sets (snapshot Dec 2026) |
+| **Thai Cards (THB)** | CardStreet Thailand & [TCG Thailand](https://www.tcgthailand.com/) | 2019–2026 sets (snapshots Dec 2026; stock & demand signals) |
 | **Japanese Cards (JPY/THB)** | [TCGCSV](https://tcgcsv.com/) (Category 85) | 2016–2026 sets (price data Jan 2025 – Apr 2026) |
 | **English Cards (USD/THB)** | [Quantitative_Portfolio_Pokemon_Card](https://github.com/nayelsdk/Quantitative_Portfolio_Pokemon_Card) & [TCGCSV](https://tcgcsv.com/) (Category 3) | 1999–2025 sets (price data Dec 2023 – Apr 2026) |
 | **Exchange Rates (THB/USD, THB/JPY)** | [Frankfurter ECB API](https://api.frankfurter.dev/) | 2023–2026 (1,454 daily points) |
